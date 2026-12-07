@@ -65,6 +65,8 @@
                                     <li><a class="dropdown-item" target="_blank" rel="noopener" href="{{ $site['nav_intranet_url'] }}">Intranets GDC</a></li>
                                 @endif
                                 <li><a class="dropdown-item" href="{{ url('/admin/login') }}">Gestión Aplicaciones</a></li>
+                                <li><a class="dropdown-item" href="{{ url('https://correo.gdc.gob.ve/') }}">Zimbra</a></li>
+                                <li><a class="dropdown-item" href="{{ url('https://web.gdc.gob.ve/extranet/login.php') }}">Intranet</a></li>
                             </ul>
                         </li>
                     </ul>
