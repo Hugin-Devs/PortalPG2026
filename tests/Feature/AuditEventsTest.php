@@ -49,8 +49,8 @@ class AuditEventsTest extends TestCase
         $superadmin = User::factory()->create(['role' => 'superadmin']);
 
         // Estado inicial del rol editor (del PermissionSeeder): news.view, news.create,
-        // news.edit, media.view, media.upload. Usamos gacetas.view (no asignada) como
-        // cambio real de otorgamiento y news.create como cambio real de retirada.
+        // news.edit, news.import, media.view, media.upload. Usamos gacetas.view (no
+        // asignada) como cambio real de otorgamiento y news.create como cambio real de retirada.
         $newsCreateId = Permission::where('slug', 'news.create')->value('id');
         $gacetasViewId = Permission::where('slug', 'gacetas.view')->value('id');
 
@@ -63,7 +63,7 @@ class AuditEventsTest extends TestCase
         $this->assertNotNull($log);
         $this->assertSame(['gacetas.view'], $log->metadata['granted']);
         $this->assertSame(
-            ['media.upload', 'media.view', 'news.edit', 'news.view'],
+            ['media.upload', 'media.view', 'news.edit', 'news.import', 'news.view'],
             $log->metadata['removed']
         );
         $this->assertSame(2, $log->metadata['permission_count']);

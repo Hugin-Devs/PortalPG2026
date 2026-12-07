@@ -61,14 +61,46 @@ class NewsImportTest extends TestCase
         $this->post('/admin/noticias/importar', $this->validPayload())->assertRedirect('/admin/login');
     }
 
-    public function test_editor_is_forbidden_from_importing(): void
+    public function test_editor_can_import_with_news_import_permission(): void
     {
+        // El rol editor recibe news.import por defecto (PermissionSeeder).
+        $this->actingAs($this->editor)
+            ->get('/admin/noticias/importar')
+            ->assertOk()
+            ->assertSee('Importar desde Instagram');
+    }
+
+    public function test_editor_without_news_import_permission_is_forbidden(): void
+    {
+        // news.import gobierna estas rutas: sin ella, 403 aunque el rol
+        // tenga otros permisos de noticias.
+        \DB::table('role_permission')
+            ->where('role', 'editor')
+            ->where('permission_id', \DB::table('permissions')->where('slug', 'news.import')->value('id'))
+            ->delete();
+
         $this->actingAs($this->editor)->get('/admin/noticias/importar')->assertForbidden();
         $this->actingAs($this->editor)
             ->post('/admin/noticias/importar', $this->validPayload())
             ->assertForbidden();
 
         $this->assertSame(0, Post::count());
+    }
+
+    public function test_admin_without_news_import_permission_is_forbidden(): void
+    {
+        // Antes el importador colgaba de news.approve; ahora solo news.import
+        // lo abre. Un admin sin la nueva fila no puede importar.
+        $admin = User::factory()->create(['role' => 'admin']);
+        \DB::table('role_permission')
+            ->where('role', 'admin')
+            ->where('permission_id', \DB::table('permissions')->where('slug', 'news.import')->value('id'))
+            ->delete();
+
+        $this->actingAs($admin)->get('/admin/noticias/importar')->assertForbidden();
+        $this->actingAs($admin)
+            ->post('/admin/noticias/importar', $this->validPayload())
+            ->assertForbidden();
     }
 
     public function test_superadmin_can_open_import_form_with_bookmarklet(): void
@@ -440,12 +472,24 @@ HTML;
         ]))->assertStatus(429);
     }
 
-    public function test_index_shows_import_link_for_admins_only(): void
+    public function test_index_shows_import_link_only_with_news_import(): void
     {
         $this->actingAs($this->superadmin)
             ->get('/admin/noticias')
             ->assertOk()
             ->assertSee('Importar IG');
+
+        // El editor recibe news.import por defecto → ve el botón.
+        $this->actingAs($this->editor)
+            ->get('/admin/noticias')
+            ->assertOk()
+            ->assertSee('Importar IG');
+
+        // Sin news.import el botón no se renderiza.
+        \DB::table('role_permission')
+            ->where('role', 'editor')
+            ->where('permission_id', \DB::table('permissions')->where('slug', 'news.import')->value('id'))
+            ->delete();
 
         $this->actingAs($this->editor)
             ->get('/admin/noticias')

@@ -10,7 +10,7 @@ Tarea: mantener actualizadas las noticias del portal sin insumo de Comunicacione
 
 ## 1. Alcance
 
-- Formulario `/admin/noticias/importar` (GET/POST), permiso `news.approve`, throttle.
+- Formulario `/admin/noticias/importar` (GET/POST), permiso `news.import`, throttle.
 - Bookmarklet **híbrido async acotado al post**: abre `about:blank` en el gesto del clic → shortcode de `location.pathname` limita JSON/DOM a ESTE post → **caption = `h1` del article primero** (luego `og:description` solo si no es basura de stats) → **anti-avatar** (`isLikelyAvatarUrl`) → todas las fotos + cover de video van a **`image_urls`** (galería); **sin hero automático** → click-through “Next” solo con indicadores de carrusel → navega al form vía `location.hash`.
 - **Portada la elige el editor** en el form: radio `featured_url` entre las imágenes detectadas (default: ninguna → todas a galería) **o** upload `featured_image_file` (prioridad; entonces todas a galería). También se puede cambiar en la edición del borrador.
 - **Cover de video/reel (A):** el bookmarklet mete el cover (poster/og:image anti-avatar) en `image_urls` para que pueda elegirse como portada; **no se descarga el mp4**. Link C1 (“Ver publicación original en Instagram”) redirige el tráfico a IG.
@@ -27,7 +27,7 @@ Auto-publicación · recordatorios · filtro por cuenta · **import de archivo m
 
 | # | Criterio | Verificación |
 |---|---|---|
-| CA1 | GET/POST `/admin/noticias/importar` exige auth + `news.approve` | Test: editor → 403; guest → redirect login; superadmin → 200 |
+| CA1 | GET/POST `/admin/noticias/importar` exige auth + `news.import` | Test: guest → redirect login; rol sin `news.import` → 403; superadmin/editor/admin → 200 |
 | CA2 | POST crea draft con `source=instagram`, `source_url` canónica, `status=draft`, `published_at=null` | Test feature + aserción BD |
 | CA3 | URL IG inválida (no `/p/|/reel/|/tv/` o host distinto) → 422 | Test |
 | CA4 | `source_url` ya importada (viva) → warning, sin crear fila | Test + conteo |
@@ -68,7 +68,7 @@ Auto-publicación · recordatorios · filtro por cuenta · **import de archivo m
 
 | Control | Mecanismo |
 |---|---|
-| Authz | `permission:news.approve` en ambas rutas |
+| Authz | `permission:news.import` en ambas rutas |
 | SSRF | Descarga imagen solo allowlist host + https + max 2 redirects validados + timeout 10 s + ≤10 MB + `getimagesizefromstring` |
 | CSRF | Form same-origin `@csrf` |
 | Rate limit | `throttle:import` por usuario+IP (`NEWS_IMPORT_RATE_LIMIT`, default 20/min) |
