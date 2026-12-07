@@ -47,8 +47,8 @@ check '[ "$v" = "Edificio Toromaima, Caracas" ]' 'address guardado' 'address mal
 v=$(sql "SELECT \"value\" FROM settings WHERE \"key\"='contact_map_url';")
 check "[ \"\$v\" = \"$mapTest\" ]" 'map_url guardado' 'map_url mal'
 
-echo '--- 3. Las 3 paginas publicas muestran los valores nuevos ---'
-for p in / /contacto /sobre-nosotros; do
+echo '--- 3. /contacto muestra los valores nuevos ---'
+for p in /contacto; do
   http "$E2E_BASE$p"
   okNew=0; okOld=0
   grep -q 'Edificio Toromaima, Caracas' "$HTTP_BODY" && grep -qE 'info@gdc\.gob\.ve' "$HTTP_BODY" && grep -q 'TTEST123' "$HTTP_BODY" && okNew=1
@@ -57,6 +57,15 @@ for p in / /contacto /sobre-nosotros; do
     "$p muestra valores nuevos (sin defaults viejos)" \
     "$p no actualizo (200=$HTTP_STATUS, nuevos=$okNew, viejos ausentes=$okOld)"
 done
+
+echo '--- 3b. El formulario de contacto vive solo en /contacto; navbar lo enlaza ---'
+http "$E2E_BASE/"
+check '[ "$HTTP_STATUS" = 200 ]' 'home 200' "status $HTTP_STATUS"
+check '! grep -q "name=\"subject\"" "$HTTP_BODY"' 'home sin formulario de contacto' 'home aun tiene formulario de contacto'
+check 'grep -q ">Contacto</a>" "$HTTP_BODY"' 'home enlaza Contacto en navbar' 'home sin enlace Contacto en navbar'
+http "$E2E_BASE/sobre-nosotros"
+check '[ "$HTTP_STATUS" = 200 ]' 'sobre-nosotros 200' "status $HTTP_STATUS"
+check '! grep -q "name=\"subject\"" "$HTTP_BODY"' 'sobre-nosotros sin formulario de contacto' 'sobre-nosotros aun tiene formulario de contacto'
 
 echo '--- 4. Validaciones: email y url invalidos ---'
 http "$E2E_BASE/admin/contacto"
