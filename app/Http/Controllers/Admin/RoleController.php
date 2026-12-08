@@ -21,7 +21,7 @@ class RoleController extends Controller
         $moduleOrder = [
             'Noticias', 'Medios', 'Videos', 'Gacetas',
             'Categorías', 'Entes Afiliados', 'Sobre Nosotros', 'Contacto',
-            'Mensajes', 'Estructura Org.', 'Redes Sociales',
+            'Mensajes', 'Estructura Org.', 'Redes Sociales', 'Preguntas Frecuentes',
             'Identidad / Enlaces', 'Usuarios', 'Roles y Permisos',
         ];
         $actionOrder = ['view', 'create', 'upload', 'edit', 'manage', 'delete'];

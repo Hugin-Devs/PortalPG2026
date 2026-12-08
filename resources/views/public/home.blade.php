@@ -168,5 +168,14 @@
             </div>
         </div>
     </section>
+
+    {{-- Preguntas frecuentes (oculta si no hay FAQs activas) --}}
+    @if(isset($faqs) && $faqs->isNotEmpty())
+    <section class="mb-5" id="preguntas-frecuentes">
+        <h3 class="border-bottom border-primary pb-2 mb-4 text-primary fw-bold">PREGUNTAS FRECUENTES</h3>
+        @include('public._faq-accordion')
+        <a href="{{ route('faq.index') }}" class="btn btn-outline-primary mt-3">Ver todas las preguntas</a>
+    </section>
+    @endif
 </div>
 @endsection

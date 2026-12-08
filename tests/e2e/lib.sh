@@ -39,6 +39,31 @@ sqlt() {
   PGPASSWORD="$(cat "$PGPASSWORD_FILE")" psql -h "$DB_HOST" -U "$DB_USER" -d "$DB_NAME" -At -F $'\t' -c "$1" 2>&1 | tr -d '\r'
 }
 
+# --- Transporte UTF-8 hacia procesos NATIVOS de Windows ---------------------
+# Windows crea los procesos nativos (curl.exe, psql.exe) con los argumentos
+# convertidos al codepage ANSI (cp1252): "¿Cómo" llega como bf43f3 y
+# Latin9::sanitize reduce esos bytes inválidos a "Cmo" (o psql falla con
+# 22021). Los programas del propio MSYS (bash, grep, sed) sí conservan UTF-8.
+# Dos helpers ASCII-only para cruzar esa frontera:
+
+# utf8_field NAME VALUE — argumentos --data-urlencode con el valor leído desde
+# un fichero temporal (curl lee el archivo en binario; el valor no pasa por
+# argv). Imprime: --data-urlencode NAME@FILE (dos palabras, sin espacios).
+utf8_field() {
+  local name="$1" value="$2" file
+  file="$E2E_TMP/e2e-field-${E2E_SUITE}-$$-${RANDOM}"
+  printf '%s' "$value" > "$file"
+  printf -- '--data-urlencode %s@%s' "$name" "$file"
+}
+
+# sqlv TEXT — literal SQL ASCII seguro para comparar un texto UTF-8:
+#   WHERE question=$(sqlv "$Q1")  →  convert_from(decode('c2bf…','hex'),'UTF8')
+sqlv() {
+  local hex
+  hex=$(printf '%s' "$1" | od -An -tx1 -v | tr -d ' \n')
+  printf "convert_from(decode('%s','hex'),'UTF8')" "$hex"
+}
+
 # curl nativo de Windows (mingw64/system32) no entiende rutas MSYS (/c/…):
 # 1) Git Bash traduce automáticamente args con "/" (p. ej.
 #    --data-urlencode 'nav…=/documentos/x' → 'C:/Program Files/Git/…'),

@@ -31,11 +31,11 @@ echo '--- 1. Seeders idempotentes ---'
 ( cd "$E2E_ROOT" && php artisan db:seed --class=PermissionSeeder --force >/dev/null 2>&1 )
 ( cd "$E2E_ROOT" && php artisan db:seed --class=SocialSettingSeeder --force >/dev/null 2>&1 )
 c=$(sql 'SELECT COUNT(*) FROM permissions;')
-check '[ "$c" = 43 ]' "43 permisos (got $c)" 'permisos != 43'
+check '[ "$c" = 44 ]' "44 permisos (got $c)" 'permisos != 44'
 c=$(sql "SELECT COUNT(*) FROM settings WHERE \"key\" LIKE 'social_%';")
 check '[ "$c" = 7 ]' "7 settings sociales (got $c)" 'settings != 7'
 c=$(sql 'SELECT COUNT(*) FROM role_permission;')
-check '[ "$c" = 72 ]' "72 asignaciones 43+23+6 (got $c)" 'asignaciones != 72'
+check '[ "$c" = 74 ]' "74 asignaciones 44+24+6 (got $c)" 'asignaciones != 74'
 c=$(sql "SELECT slug FROM permissions WHERE slug='rrss.manage';")
 check '[ "$c" = rrss.manage ]' 'slug rrss.manage existe' "falta rrss.manage (got $c)"
 c=$(sql "SELECT COUNT(*) FROM permissions WHERE slug='settings.manage';")

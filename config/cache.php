@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Category;
+use App\Models\Faq;
 use App\Models\Gaceta;
 use App\Models\Partner;
 use App\Models\Post;
@@ -150,6 +151,9 @@ return [
         // vista revienta (incidencia 2026-10-28 en producción).
         PostMedia::class,
         Video::class,
+        // FaqPageController/HomeController cachean FAQs activas (Collection
+        // de Faq): sin esta clase el acordeón revienta con __PHP_Incomplete_Class.
+        Faq::class,
     ],
 
 ];

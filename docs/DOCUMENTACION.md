@@ -37,18 +37,19 @@ Portal2026/
 │   │   ├── Controllers/
 │   │   │   ├── Admin/            # Auth, Dashboard, News, Category, User,
 │   │   │   │                     # Partner, Media, OrgMember, About, Role, Rrss,
-│   │   │   │                     # Gaceta, Contact, Settings
-│   │   │   └── Public/           # Home, News, Ente, About, Contact, Search, Page, Gaceta
+│   │   │   │                     # Gaceta, Contact, Settings, Faq
+│   │   │   └── Public/           # Home, News, Ente, About, Contact, Search, Page, Gaceta, FaqPage
 │   │   └── Middleware/
 │   │       ├── CheckPermission.php   # alias 'permission' (superadmin tiene bypass)
 │   │       └── CheckRole.php         # alias 'role' (registrado, hoy no se usa en rutas)
-│   └── Models/                   # Category, Contact, Gaceta, Media, OrgMember, Page,
-│                                 # Partner, Permission, Post, Setting, User (11)
+│   └── Models/                   # ActivityLog, Category, Contact, DailyView, DailyVisit,
+│                                 # Faq, Gaceta, Media, OrgMember, Page, Partner,
+│                                 # Permission, Post, PostMedia, Setting, User, Video (17)
 ├── database/
-│   ├── migrations/               # 18 migraciones (incl. org_members, permissions (+module),
-│   │                             #  role_permission con unique(role, permission_id))
+│   ├── migrations/               # 33 migraciones (incl. org_members, permissions (+module),
+│   │                             #  role_permission con unique(role, permission_id), faqs)
 │   └── seeders/                  # Database, Category, Post, User, Permission, Partner,
-│                                 # ContactSetting, SocialSetting (8)
+│                                 # ContactSetting, SocialSetting, NoticiasPrecargadas (9)
 ├── public/
 │   ├── build/                    # Assets compilados por Vite
 │   ├── images/                   # Logo e imágenes estáticas
@@ -61,10 +62,10 @@ Portal2026/
 │       │                         # admin.blade.php (sidebar + checks de permisos)
 │       ├── public/               # home, news, news-show, news-category,
 │       │                         # entes, ente-show, about, contact,
-│       │                         # search, page, gacetas
+│       │                         # search, page, gacetas, faqs
 │       └── admin/                # auth, dashboard, news, categories, users,
 │                                 # partners, media, org-members, about, roles,
-│                                 # contact, rrss, gacetas, settings
+│                                 # contact, rrss, gacetas, settings, faqs
 ├── routes/web.php
 ├── vite.config.js
 ├── composer.json
@@ -249,6 +250,16 @@ Claves: `social_*` (7), `contact_*` (5) y las generales `site_name`, `site_logo`
 
 ---
 
+### 4.15 faqs (Preguntas Frecuentes)
+
+- **Tabla**: `faqs` — `id`, `question` (string 255), `content` (text, la **respuesta**), `order` (unsigned int, default 0), `is_active` (bool, default true), timestamps; índice compuesto `(is_active, order)`. Migración `2026_12_07_000001_create_faqs_table`.
+- **Modelo**: `App\Models\Faq` con el trait `SanitizesHtml` (misma allowlist `config/purifier.php` que `Post`/`Page`): la respuesta se purifica **al guardar** (mutadora `content`) y **al leer** (`rendered_content`, con `nl2br` para texto plano) — sin imágenes en la allowlist.
+- **Contenido inicial**: **vacío** (no hay seeder de FAQs; se cargan desde `/admin/preguntas-frecuentes`).
+- **Caché**: `CacheKeys::HOME_FAQS` (`home.faqs`), poblada por `HomeController` (card del home) y `FaqPageController` (página `/preguntas-frecuentes`), TTL igual al resto del home. El observer `App\Observers\FaqObserver` (`saved`/`deleted` → `CacheKeys::flushHome()`) la invalida ante cualquier alta, edición o baja.
+- **Render**: partial compartido `public/_faq-accordion.blade.php` (acordeón Bootstrap 5) usado por la card del home (`#preguntas-frecuentes`, **oculta si no hay FAQs activas**) y por la página propia.
+
+---
+
 ## 5. Rutas
 
 ### 5.1 Públicas
@@ -266,6 +277,7 @@ Claves: `social_*` (7), `contact_*` (5) y las generales `site_name`, `site_logo`
 | POST | `/contacto` | `Public\ContactController@store` | contact.store |
 | GET | `/buscar` | `Public\SearchController@index` | search |
 | GET | `/gacetas` | `Public\GacetaController@index` | gacetas.index |
+| GET | `/preguntas-frecuentes` | `Public\FaqPageController@index` | faq.index |
 | GET | `/pagina/{slug}` | `Public\PageController@show` | page.show |
 | GET/HEAD/POST | `/extranet/{path?}` | `Public\MaintenanceController@extranet` — **503** "Sitio en mantenimiento" mientras la intranet está despublicada (§14.O); CSRF excluido (vista estática) | maintenance.extranet |
 | GET | `/servicios` | redirect 301 → `/entes` | (compatibilidad) |
@@ -294,6 +306,7 @@ Todas las rutas de gestión llevan además `middleware('permission:...')` (ver s
 | GET | `/admin/estructura` (+ crear/editar/PUT/DELETE) | `org.*` | `Admin\OrgMemberController` |
 | GET/POST | `/admin/roles` | `roles.manage` | `Admin\RoleController` |
 | GET/PUT | `/admin/rrss` | `rrss.manage` | `Admin\RrssController` |
+| GET/POST/PUT/DELETE | `/admin/preguntas-frecuentes` (+ crear/editar) | `faqs.manage` | `Admin\FaqController` |
 | GET/PUT | `/admin/configuracion` | `settings.manage` | `Admin\SettingsController` |
 
 > **Nota:** todas las rutas viven en `routes/web.php` (no existe `routes/admin.php`; el panel usa el prefijo `/admin` ahí mismo). El boilerplate `routes/api.php` de Laravel fue **eliminado** (C5): no hay API; el `RouteServiceProvider` solo carga `web.php`.
@@ -306,7 +319,7 @@ Todas las rutas de gestión llevan además `middleware('permission:...')` (ver s
 
 | Controlador | Métodos | Estado |
 |---|---|---|
-| `HomeController` | `index()` | ✅ Destacados + últimos + categorías + "más leído" + **video destacado** (`Video::where('is_featured')`, 0 ó 1; vacío = oculta la sección) + **contador de visitas del portal** (`DailyVisit::total()`, §4.14) |
+| `HomeController` | `index()` | ✅ Destacados + últimos + categorías + "más leído" + **video destacado** (`Video::where('is_featured')`, 0 ó 1; vacío = oculta la sección) + **FAQs activas** (`$faqs` cacheadas con `CacheKeys::HOME_FAQS`; card `#preguntas-frecuentes` oculta si no hay filas) + **contador de visitas del portal** (`DailyVisit::total()`, §4.14) |
 | `NewsController` | `index()` | ✅ Listado paginado + categorías para el filtro (sidebar/pills) |
 | | `show($slug)` | ✅ Detalle + incrementa `views` + relacionados |
 | | `category($slug)` | ✅ Filtrado por categoría |
@@ -316,6 +329,7 @@ Todas las rutas de gestión llevan además `middleware('permission:...')` (ver s
 | `PageController` | `show($slug)` | ✅ Páginas estáticas |
 | `MaintenanceController` | `extranet()` | ✅ **503** con `mantenimiento.blade.php` (standalone + `Retry-After: 3600`) para **todo** `/extranet/*` mientras la intranet está despublicada (`intranet.sh off`, §14.O); GET+HEAD+POST (un submit cacheado del login antiguo también ve la vista); CSRF excluido en la ruta (`withoutMiddleware`: vista estática sin efectos secundarios). Con el proxy `on` Nginx intercepta antes que Laravel y la vista deja de verse sola |
 | `GacetaController` | `index()` | ✅ Listado de gacetas ordenado por `fecha DESC, numero DESC` (paginado 12); cada card abre el archivo en pestaña nueva |
+| `FaqPageController` | `index()` | ✅ Página `/preguntas-frecuentes`: FAQs activas con la **misma caché** `HOME_FAQS` que la card del home + `$seo` (title/description/canonical); vacío = empty state "Próximamente…" |
 | `SearchController` | `index()` | ✅ Búsqueda por título/contenido/extracto |
 
 ### 6.2 Admin (`app/Http/Controllers/Admin/`)
@@ -335,6 +349,7 @@ Todas las rutas de gestión llevan además `middleware('permission:...')` (ver s
 | `ContactController` | `editInfo, updateInfo, messages, showMessage, exportPdf, destroyMessage` | ✅ Info de contacto en `settings` (`contact_address/phone/email/hours/map_url`) + bandeja de mensajes (`contacts`); **exportación individual a PDF** (`contact.export`, permiso solo-superadmin) con cintillo institucional compuesto con GD (`cintilloPng`, franja de `images/banner.png` en "cover" + `images/logo.png`), descarga en caliente sin persistencia y auditoría `contact.exported` **sin PII**; parcial público `_contact-info` con defaults |
 | `RoleController` | `index, update` | ✅ Matriz rol×permiso (un formulario JS por rol); `index` ordena en 3 niveles igual que el sidebar: `group` → `module` → acción (`FIELD()` sobre la parte final del slug); `update` borra y reinserta los permisos del rol |
 | `RrssController` | `index, update` | ✅ Redes sociales: 7 settings `social_facebook/instagram/youtube/x/threads/telegram/whatsapp` — **multi-línea (una URL por línea = varias cuentas por red)**: validación línea a línea (`filter_var(FILTER_VALIDATE_URL)` + `^https?://`, mensaje «La línea N no es una URL válida», `max:4000`) y guardado normalizado (CRLF→LF, sin líneas vacías) |
+| `FaqController` | CRUD completo (`index, create, store, edit, update, destroy`) | ✅ Preguntas frecuentes (§4.15): `question` + `content` (respuesta, sanitizada por el trait del modelo) + `order` + `is_active` leído con `$request->boolean()` (checkbox ausente o `0` = inactiva); auditoría `faq.created/updated/deleted`; patrón idéntico a `CategoryController` |
 | `SettingsController` | `index, update` | ✅ Identidad / Enlaces: `site_name` (required ≤100) + enlaces del navbar (`nav_funcionarios_url`, `nav_jubilados_url`, `nav_intranet_url`: URL absoluta válida **o** ruta `/...` sin `..` con `file_exists` en `public/`; vacío = ocultar ítem) + logo (upload `image` ≤2 MB a `settings/logo.{ext}` en disco `public`, checkbox "quitar logo"); redirige con flash |
 | `GacetaController` | `index, store, edit, update, destroy` | ✅ Gacetas Oficiales: subida a `gacetas/` en disco `public` (PDF/imagen ≤20 MB), `numero` (solo dígitos) + `fecha`; `update` puede reemplazar el archivo (borra el anterior); `destroy` borra archivo físico |
 | `VideoController` | `index, store, destacar, destroy` | ✅ Videos (D7): pestaña 1 carga YouTube (URL validada por regex → `embed_url`) **o** archivo (mp4/webm/ogg ≤100 MB a `videos/` en disco `public`); pestaña 2 marca **un solo** `is_featured` (radio + "Ninguno" limpia todos); `destroy` borra archivo físico |
@@ -347,14 +362,14 @@ Todas las rutas de gestión llevan además `middleware('permission:...')` (ver s
 
 | Archivo | Descripción |
 |---|---|
-| `layouts/public.blade.php` | Layout público: header con logo y título desde `settings` + **navbar configurable** (ítems Funcionarios Activos/Jubilados/Intranets GDC ocultos si su enlace está vacío; **ítem fijo "Contacto" → `/contacto`** desde 2026-12-07) + footer; enlaces y bloque "Entes Afiliados" **ocultos con comentario Blade** (módulo en preparación — PENDIENTES E5); en **home y <992 px** el footer incluye el contador de visitas del portal (`_visits-widget`, §4.14) — en ≥992 px vive en el sidebar del home |
-| `layouts/admin.blade.php` | Layout admin: sidebar con **3 secciones** — "Gestión Noticias" (collapse "Multimedia" con "Medios"/"Videos" + "Gacetas"), "Gestión Portal" (Categorías, Entes Afiliados, Sobre Nosotros, Contacto, Mensajes, Estructura Org., Redes Sociales) y "Configuración Portal" (Identidad / Enlaces, Usuarios, Roles y Permisos); cabecera de sección visible si el rol tiene **algún** permiso de sus ítems vía `User::hasAnyPermission()` (lista de slugs en `@php`), cada ítem solo con su permiso vía `hasPermission()`; collapse Multimedia abierto en `admin.media.*`/`admin.videos.*` (el `ul#mmMenu` lleva `flex-nowrap`: sin él, `.nav { flex-wrap: wrap }` + `flex-direction: column` hacía que "Medios"/"Videos" se envolvieran a una columna lateral durante la animación de `height` de Bootstrap Collapse); el `<aside>` lleva la clase **`.admin-sidebar`** (`app.scss`): **sticky** (`position: sticky; top:0; height:100vh; overflow-y:auto` + `align-self: flex-start`) — el menú permanece visible al hacer scroll en páginas largas (dashboard, listados) y el propio sidebar tiene scroll interno si el menú no cabe (superadmin con Multimedia desplegado) + topbar + main; título y logo desde `settings` |
+| `layouts/public.blade.php` | Layout público: header con logo y título desde `settings` + **navbar configurable** (ítems Funcionarios Activos/Jubilados/Intranets GDC ocultos si su enlace está vacío; **ítems fijos "Contacto" → `/contacto` y "Preguntas Frecuentes" → `/preguntas-frecuentes`** desde 2026-12-07, ambos también en el **footer** (columna "Enlaces", tras "Contacto")** + footer; enlaces y bloque "Entes Afiliados" **ocultos con comentario Blade** (módulo en preparación — PENDIENTES E5); en **home y <992 px** el footer incluye el contador de visitas del portal (`_visits-widget`, §4.14) — en ≥992 px vive en el sidebar del home |
+| `layouts/admin.blade.php` | Layout admin: sidebar con **3 secciones** — "Gestión Noticias" (collapse "Multimedia" con "Medios"/"Videos" + "Gacetas"), "Gestión Portal" (Categorías, Entes Afiliados, Sobre Nosotros, Contacto, Mensajes, Estructura Org., Redes Sociales, Preguntas Frecuentes) y "Configuración Portal" (Identidad / Enlaces, Usuarios, Roles y Permisos); cabecera de sección visible si el rol tiene **algún** permiso de sus ítems vía `User::hasAnyPermission()` (lista de slugs en `@php`), cada ítem solo con su permiso vía `hasPermission()`; collapse Multimedia abierto en `admin.media.*`/`admin.videos.*` (el `ul#mmMenu` lleva `flex-nowrap`: sin él, `.nav { flex-wrap: wrap }` + `flex-direction: column` hacía que "Medios"/"Videos" se envolvieran a una columna lateral durante la animación de `height` de Bootstrap Collapse); el `<aside>` lleva la clase **`.admin-sidebar`** (`app.scss`): **sticky** (`position: sticky; top:0; height:100vh; overflow-y:auto` + `align-self: flex-start`) — el menú permanece visible al hacer scroll en páginas largas (dashboard, listados) y el propio sidebar tiene scroll interno si el menú no cabe (superadmin con Multimedia desplegado) + topbar + main; título y logo desde `settings` |
 
 ### 7.2 Públicas (`resources/views/public/`)
 
 | Archivo | Secciones | Estado |
 |---|---|---|
-| `home.blade.php` | Hero slider de destacados (imagen de fondo con velo + fallback azul si no hay imagen), categorías, **sección "VIDEOS INSTITUCIONALES"** (si hay `is_featured`: iframe YouTube embed **o** `<video controls>` para archivo subido), grid de noticias, "Lo más leído" + **contador de visitas del portal** debajo (`_visits-widget`, §4.14; en móvil ese widget se mueve al footer del layout). **Ajuste móvil (2026-10-28)**: con los destacados reales (titular de 80 caracteres + extracto de 202) el bloque desbordaba la caja fija de 400 px, así que en **≤768 px** (`app.scss`) la fuente se acota con `clamp()`, el extracto se corta a **4 líneas** (CSS con `-webkit-line-clamp`; en desktop se ve completo) y la caja `hero-box` crece (`height: auto; min-height: 400px`) si aún así no cabe. **Sin sección de contacto** desde 2026-12-07: el formulario vive en `/contacto` | ✅ |
+| `home.blade.php` | Hero slider de destacados (imagen de fondo con velo + fallback azul si no hay imagen), categorías, **sección "VIDEOS INSTITUCIONALES"** (si hay `is_featured`: iframe YouTube embed **o** `<video controls>` para archivo subido), grid de noticias, "Lo más leído" + **contador de visitas del portal** debajo (`_visits-widget`, §4.14; en móvil ese widget se mueve al footer del layout). **Ajuste móvil (2026-10-28)**: con los destacados reales (titular de 80 caracteres + extracto de 202) el bloque desbordaba la caja fija de 400 px, así que en **≤768 px** (`app.scss`) la fuente se acota con `clamp()`, el extracto se corta a **4 líneas** (CSS con `-webkit-line-clamp`; en desktop se ve completo) y la caja `hero-box` crece (`height: auto; min-height: 400px`) si aún así no cabe. **Sin sección de contacto** desde 2026-12-07: el formulario vive en `/contacto`. **Card "Preguntas Frecuentes"** (`#preguntas-frecuentes`, acordeón vía `_faq-accordion` + botón "Ver todas" → `/preguntas-frecuentes`) al final del home, **oculta si no hay FAQs activas** (§4.15) | ✅ |
 | `news.blade.php` | Listado paginado de noticias + filtro por categoría (sidebar desktop con conteos + buscador; pills en móvil) | ✅ |
 | `news-show.blade.php` | Detalle de noticia + botones de compartir (FB, X, WhatsApp, Telegram, copiar enlace con vanilla JS y fallback para HTTP plano) + relacionados; contenido vía `rendered_content` (HTML del editor, con compat nl2br para texto plano legado); **carrusel multimedia (D15/D17)**: con portada+galería/videos renderiza carrusel Bootstrap `#newsGallery` (`data-bs-interval="false"`, portada primero) — slides de imagen a **560px** con la foto a proporción natural centrada sobre blanco (sin recorte, sin `loading="lazy"`, `decoding="async"`), `<iframe>` YouTube / `<video>` a 560px, flechas con `aria-label` e iconos oscuros (CSS inline scoped a `#newsGallery`); solo portada = mismo wrapper 560px sin carrusel. **Layout "revista" para medios verticales (2026-10-28)**: si **todos** los medios (portada + galería, imágenes y mp4) son portrait, el bloque se extrae a `partials/news-media.blade.php` y se **flota a la derecha** con `.news-media-float` (50% del ancho en ≥992 px, regla en `app.scss`) para que el texto fluya a su lado y **continúe por debajo a todo el ancho** — sin el hueco en blanco que dejaba la rejilla `row` + `col-lg-7`/`col-lg-5` original, que encerraba el texto en su columna; la caja se dimensiona con el `aspect-ratio` real del primer medio + `max-height: min(78vh, 760px)`; en móvil/tablet (<992 px) el medio va arriba a todo ancho y el texto debajo. Cualquier landscape, cuadrado o embed YouTube (16:9) mantiene el layout clásico. Detección en `App\\Support\\MediaOrientation` (getimagesize + parser MP4 `moov>trak>tkhd`) cacheada por ruta+mtime — tests `NewsShowLayoutTest` y `MediaOrientationTest`; el layout se expone como `data-layout="revista|clasico"` en el `<article>` | ✅ |
 | `news-category.blade.php` | Noticias por categoría + mismo nav de categorías (activa resaltada) | ✅ |
@@ -366,6 +381,8 @@ Todas las rutas de gestión llevan además `middleware('permission:...')` (ver s
 | `search.blade.php` | Resultados de búsqueda | ✅ |
 | `page.blade.php` | Páginas estáticas — contenido vía `rendered_content` (HTML o texto plano con nl2br) | ✅ |
 | `gacetas.blade.php` | Gacetas Oficiales: grid de cards (miniatura real si es imagen, icono PDF si no), "Gaceta Oficial N° {numero}" + fecha; click abre el archivo en pestaña nueva | ✅ |
+| `faqs.blade.php` | `/preguntas-frecuentes`: listado con el partial `_faq-accordion` o empty state "Próximamente…" (enlaza a `/contacto`) si no hay FAQs activas | ✅ |
+| `_faq-accordion.blade.php` | Partial del acordeón Bootstrap 5 (`#faqAccordion`, un collapse por FAQ con `rendered_content` sanitizado) — compartido por el home y `/preguntas-frecuentes` | ✅ |
 | `_social-links.blade.php` | Parcial de íconos de redes (1 query `whereIn`; solo renderiza URLs `http(s)://`; vacío = oculto) — solo en el footer | ✅ |
 | `_contact-info.blade.php` | Parcial con datos de contacto desde `settings` (dirección, teléfono, email, horario, mapa) + defaults — **solo en /contacto** (se retiró de home y /sobre-nosotros el 2026-12-07) | ✅ |
 | `mantenimiento.blade.php` | **"Sitio en mantenimiento"** para `/extranet/*` (intranet despublicada, §14.O): 503 vía `errors._standalone` (sin layout/BD/Vite), botones Volver/Reintentar/Ir al inicio + header `Retry-After: 3600` | ✅ |
@@ -391,6 +408,7 @@ Todas las rutas de gestión llevan además `middleware('permission:...')` (ver s
 | Sobre Nosotros | `about/index.blade.php` | ✅ Edición inline |
 | Contacto | `contact/{index,messages,message-show}` + `pdf/contact-message` | ✅ Info (5 campos) + bandeja con estado Nuevo/Leído, detalle y borrado; botón **Exportar PDF** (y icono por fila) con `contact.export` que descarga el mensaje con cintillo institucional |
 | Redes Sociales | `rrss/index.blade.php` | ✅ 7 URLs de redes (vacío = oculto en el sitio) |
+| Preguntas Frecuentes | `faqs/{index,create,edit}` | ✅ Listado (orden, estado, editar/eliminar) + formularios de alta/edición (`question`, `content`, `order`, checkbox `is_active`); `faqs.manage` (superadmin + admin) |
 | Identidad / Enlaces | `settings/index.blade.php` | ✅ Nombre del sitio + logo (preview/quitar) + 3 enlaces del navbar (Funcionarios Activos, Jubilados, Intranets GDC); vacío = ocultar ítem |
 | Roles y permisos | `roles/index.blade.php` | ✅ Matriz con envío JS; doble cabecera: categoría (`table-secondary`) + módulo (`table-light`, clase `perm-module`), permisos indentados |
 
@@ -450,9 +468,9 @@ Páginas personalizadas en español para todos los tipos de error HTTP, con bot�
 
 ### Sistema de permisos (granular, por rol)
 
-- **Tabla**: `permissions` (43 permisos con `slug` tipo `news.create`) + `role_permission` (rol ↔ permiso, con índice único). Reparto de asignaciones (72 filas): superadmin 43 (todos), admin 23, editor 6 (`news.view/create/edit/import`, `media.view`, `media.upload`). Slugs de solo-superadmin (20): `news.delete`, `media.delete`, los 4 de `videos.*`, `partners.create/edit/delete`, `org.delete`, `rrss.manage`, `settings.manage`, los 4 de `users.*`, `roles.manage`, `audit.view`, `audit.export`, `contact.export`.
-- **Grupos** (`permissions.group`, 1er nivel): los 43 permisos están agrupados en los **mismos 3 nombres que las secciones del sidebar** — `Gestión Noticias` (17: `news.*`, `media.*`, `videos.*`, `gacetas.*`), `Gestión Portal` (18: `categories.*`, `partners.*`, `about.*`, `contact.*`, `org.*`, `rrss.manage`) y `Configuración Portal` (8: `settings.manage`, `users.*`, `roles.manage`, `audit.*`).
-- **Módulos** (`permissions.module`, 2º nivel): cada permiso indica además el **módulo/función = ítem del sidebar** (15 en total): `Noticias`, `Medios`, `Videos`, `Gacetas` · `Categorías`, `Entes Afiliados`, `Sobre Nosotros`, `Contacto` (solo `contact.edit`), `Mensajes` (`contact.view/delete`), `Estructura Org.`, `Redes Sociales` · `Identidad / Enlaces`, `Usuarios`, `Roles y Permisos`, `Auditoría` (`audit.view/export`). La vista `/admin/roles` renderiza categoría → módulo → permiso, ordenadas con `FIELD()` (categoría, módulo y acción `view/create/upload/edit/manage/delete`); los módulos no se repiten entre categorías.
+- **Tabla**: `permissions` (44 permisos con `slug` tipo `news.create`) + `role_permission` (rol ↔ permiso, con índice único). Reparto de asignaciones (74 filas): superadmin 44 (todos), admin 24, editor 6 (`news.view/create/edit/import`, `media.view`, `media.upload`). Slugs de solo-superadmin (20): `news.delete`, `media.delete`, los 4 de `videos.*`, `partners.create/edit/delete`, `org.delete`, `rrss.manage`, `settings.manage`, los 4 de `users.*`, `roles.manage`, `audit.view`, `audit.export`, `contact.export`.
+- **Grupos** (`permissions.group`, 1er nivel): los 44 permisos están agrupados en los **mismos 3 nombres que las secciones del sidebar** — `Gestión Noticias` (17: `news.*`, `media.*`, `videos.*`, `gacetas.*`), `Gestión Portal` (19: `categories.*`, `partners.*`, `about.*`, `contact.*`, `org.*`, `rrss.manage`, `faqs.manage`) y `Configuración Portal` (8: `settings.manage`, `users.*`, `roles.manage`, `audit.*`).
+- **Módulos** (`permissions.module`, 2º nivel): cada permiso indica además el **módulo/función = ítem del sidebar** (16 en total): `Noticias`, `Medios`, `Videos`, `Gacetas` · `Categorías`, `Entes Afiliados`, `Sobre Nosotros`, `Contacto` (solo `contact.edit`), `Mensajes` (`contact.view/delete`), `Estructura Org.`, `Redes Sociales`, `Preguntas Frecuentes` (`faqs.manage`) · `Identidad / Enlaces`, `Usuarios`, `Roles y Permisos`, `Auditoría` (`audit.view/export`). La vista `/admin/roles` renderiza categoría → módulo → permiso, ordenadas con `FIELD()` (categoría, módulo y acción `view/create/upload/edit/manage/delete`); los módulos no se repiten entre categorías.
 - **Middleware**: alias `permission` registrado en `app/Http/Kernel.php` → `App\Http\Middleware\CheckPermission`. Aplicado ruta a ruta en `routes/web.php` (ej. `->middleware('permission:news.edit')`). El rol `superadmin` tiene bypass. El alias `role` → `App\Http\Middleware\CheckRole` también está registrado, pero hoy no se usa en ninguna ruta.
 - **Consulta en vista**: `auth()->user()->hasPermission('slug')` y `hasAnyPermission([slugs])` (`app/Models/User.php`) — las vistas del admin ocultan botones/menús sin permiso; el sidebar usa `hasAnyPermission()` para decidir si la cabecera de cada sección ("Gestión Noticias", "Gestión Portal", "Configuración Portal") es visible.
 - **Gestión**: módulo `/admin/roles` (`RoleController`) muestra la matriz rol×permiso; cada rol envía un solo formulario (JS junta los checkbox en un input oculto) y `update()` reemplaza las asignaciones del rol.
@@ -480,7 +498,7 @@ Ejecutan en este orden (definido en `DatabaseSeeder`):
 | `CategorySeeder` | 6 categorías: Nacionales, Política, Comunal, Cultura, Deporte, Educación |
 | `NoticiasPrecargadasSeeder` | **Seeder por defecto de las noticias**: lote de noticias reales desde `public/Noticias Precargadas/` (D16): por carpeta, imágenes `001…NNN` + un `.txt` con el cuerpo y una línea final `Fecha:` (metadato); 001 → `featured_image`, 002+ → galería `post_media`; fecha del sello del nombre de la 001 (fallback: línea Fecha); copia a `uploads/YYYY/MM/` + fila `media` + sidecar WebP; texto íntegro (solo se excluye la línea Fecha); idempotente (omite posts ya sembrados con portada); **purga** con `withTrashed()` + `forceDelete()` de las placeholders `noticia-destacada-*` (borrado físico); corre tras `CategorySeeder`; si aún no hay usuarios, crea `admin@gdc.gob.ve` con `firstOrCreate` |
 | `UserSeeder` | 3 usuarios: superadmin, admin, editor (password `password`) — `firstOrCreate` + restaura nombre/rol canónicos |
-| `PermissionSeeder` | 43 permisos en 2 niveles alineados al sidebar: `group` = 3 categorías (`Gestión Noticias` 17 / `Gestión Portal` 18 / `Configuración Portal` 8) y `module` = 15 módulos/ítems (incluye `settings.manage` con nombre "Editar identidad y enlaces", los 4 `videos.*`, `audit.view`/`audit.export` y `contact.export`, solo superadmin) + asignaciones a los 3 roles (43/23/6 = 72 filas) — idempotente y **migrador**: `updateOrCreate` corrige `group`/`module`/`name` de filas existentes |
+| `PermissionSeeder` | 44 permisos en 2 niveles alineados al sidebar: `group` = 3 categorías (`Gestión Noticias` 17 / `Gestión Portal` 19 / `Configuración Portal` 8) y `module` = 16 módulos/ítems (incluye `settings.manage` con nombre "Editar identidad y enlaces", los 4 `videos.*`, `audit.view`/`audit.export` y `contact.export`, solo superadmin; `faqs.manage` solo superadmin+admin) + asignaciones a los 3 roles (44/24/6 = 74 filas) — idempotente y **migrador**: `updateOrCreate` corrige `group`/`module`/`name` de filas existentes |
 | `PartnerSeeder` | **Borrador** — array vacío, pendiente de contenido (name, description, url, order; slug auto y logo vía panel) |
 | `ContactSettingSeeder` | Los 5 settings de contacto (`contact_address/phone/email/hours/map_url`) con los valores por defecto — `firstOrCreate`: **no pisa** lo editado desde `/admin/contacto` |
 | `SocialSettingSeeder` | Los 7 settings de redes (`social_facebook/instagram/youtube/x/threads/telegram/whatsapp`) — `REDES` es el **espacio para pegar las URLs reales** (una por línea; varias líneas = varias cuentas de la misma red, D14); crea las claves faltantes y **rellena solo los valores vacíos**: nunca pisa lo editado desde `/admin/rrss` |
@@ -1151,15 +1169,16 @@ las credenciales de BD y la base URL se configuran por variables de entorno (`E2
 | `test-categorias.sh` | Filtro por categoría en /noticias y /categoria/{slug}; orden y links del footer |
 | `test-gacetas.sh` | CRUD de Gacetas Oficiales + vista pública + permisos |
 | `test-social.sh` | Módulo Redes Sociales (permisos, `rrss.manage` en grupo "Gestión Portal") + formulario multi-línea (7 textareas, validación URL por línea, «línea N»), iconos **solo-footer** con **1 icono por URL** (multi-cuenta: 2 FB = 2 iconos + tooltip `Red — URL`), seeder no pisa editados, snapshot/restauración multi-línea segura vía tabla auxiliar (12 secciones) |
-| `test-settings.sh` | Identidad / Enlaces (`/admin/configuracion`): nombre del sitio (títulos), logo (upload/quitar), enlaces navbar (URL absoluta, ruta válida, `..`, ruta inexistente), ocultar ítem vacío, `site_name` obligatorio, permisos (43/72, `settings.manage` solo superadmin, 3 grupos + 15 módulos incl. Auditoría, doble cabecera en `/admin/roles`), snapshot/restauración |
+| `test-settings.sh` | Identidad / Enlaces (`/admin/configuracion`): nombre del sitio (títulos), logo (upload/quitar), enlaces navbar (URL absoluta, ruta válida, `..`, ruta inexistente), ocultar ítem vacío, `site_name` obligatorio, permisos (44/74, `settings.manage` solo superadmin, 3 grupos + 16 módulos incl. Auditoría, doble cabecera en `/admin/roles`), snapshot/restauración |
 | `test-users.sh` | `is_active`/`last_login_at`: bloqueo de login a inactivos, registro de último acceso, guard de auto-desactivación |
 | `test-wysiwyg.sh` | Editor TinyMCE (assets offline), HTML crudo en detalle, compat texto plano, **D15: sin plugin image ni handler de subida + imagen inline eliminada del texto con aviso visible**, endpoint JSON de la biblioteca Medios, "Copiar URL" en medios, permisos del editor |
 | `test-contact-info.sh` | Info de contacto en settings + defaults + permisos; formulario solo en `/contacto` (fuera de home y `/sobre-nosotros`) + enlace "Contacto" en el navbar |
+| `test-faqs.sh` | Preguntas Frecuentes (§4.15): permiso `faqs.manage` (grupo "Gestión Portal", reparto admin+superadmin, conteos 44/74), CRUD desde el panel con auditoría `faq.created/updated/deleted`, respuesta con `<script>` sanitizada, card `#preguntas-frecuentes` en el home (oculta sin FAQs activas o con la desactivada), página `/preguntas-frecuentes` con empty state, enlace en el **footer** (columna "Enlaces"), authz (admin 200 + sidebar, editor 403), smoke |
 | `test-contact-messages.sh` | Bandeja de mensajes (`contacts`) |
 | `test-entes.sh` | CRUD de Entes afiliados + slugs + nav activo + buscador con filtro client-side |
 | `test-media.sh` | Medios + imagen destacada de noticias + biblioteca |
 | `test-noticias.sh` | Flujo de aprobación (D12): badges Pendiente/Programada/Publicado, botón Aprobar individual + auditoría `news.approved`, aprobación masiva (solo borradores, omitidas las no-borrador), editor sin UI de aprobación (sin checkboxes/masivo/Aprobar, 403 en rutas `news.approve`, selects deshabilitados, intento de publicar → draft + flash warning), programación (404 público hasta la fecha, badge Programada, vaciar fecha = publicar ya), editor no adelanta programadas; **D15 multimedia**: crear noticia con portada + 2 imágenes de galería + video YouTube + archivo mp4 → `post_media` con rutas `uploads/YYYY/MM/`, videos en el módulo sin `is_featured`, carrusel de 5 ítems con la portada primero, reorden ↑/↓, `remove_media[]` y tope de 3 videos; **selector de videos de biblioteca** (`#videoLibraryModal` + chips, sin checkboxes por video) y `attach_video[]` funcional; limpieza no destructiva |
-| `test-videos.sh` | Módulo Videos: permisos `videos.*` (43/72, solo superadmin), sidebar (sección + dropdown por rol, 403 admin/editor), cargar YouTube (válida/inválida) + subir mp4, destacar/cambiar/"Ninguno" (siempre ≤1 `is_featured`), home refleja la portada, borrado + limpieza |
+| `test-videos.sh` | Módulo Videos: permisos `videos.*` (44/74, solo superadmin), sidebar (sección + dropdown por rol, 403 admin/editor), cargar YouTube (válida/inválida) + subir mp4, destacar/cambiar/"Ninguno" (siempre ≤1 `is_featured`), home refleja la portada, borrado + limpieza |
 | `test-partners.sh` | Upload/replace/quitar logo de entes (incl. sidecars `.webp`) |
 | `test-share.sh` | Botones de compartir + lazy loading |
 | `test-webp.sh` | WebP con fallback (D9): `webp:generate` (backfill + idempotencia), sidecar al subir, GET `.webp` 200 `image/webp`, GIF y PNG corrupto sin conversión (contador `ilegibles`, exit 0), `<picture>` con fallback en `/noticias`, destroy borra original + sidecar, `picture{display:contents}` en el build |
@@ -1169,19 +1188,20 @@ las credenciales de BD y la base URL se configuran por variables de entorno (`E2
 Ejecución:
 
 ```bash
-bash tests/e2e/run-all.sh              # todo: migrate:fresh --seed + las 17 suites + resumen
+bash tests/e2e/run-all.sh              # todo: migrate:fresh --seed + las 18 suites + resumen
 bash tests/e2e/test-noticias.sh        # suite individual
 bash tests/e2e/run-all.sh webp media   # suites seleccionadas
 ```
 
 Garantías de las suites:
 - **No destructivas**: solo borran las filas/archivos que ellas crean (incluidos los sidecars `.webp`); donde mutan settings (`social_*`, `contact_*`, `site_*`/`nav_*`) hacen **snapshot y restauración** de los valores previos (y del archivo de logo); los asserts no asumen BD vacía (usan conteo base).
+- **Texto no-ASCII vía helpers** (incidencia 2026-12-07): Windows crea los procesos nativos (`curl.exe`, `psql.exe`) con los argumentos convertidos al codepage ANSI (cp1252) — `¿Cómo` llegaba como `bf43f3` y `Latin9::sanitize` lo reducía a `Cmo`. `lib.sh` expone `utf8_field nombre "valor"` (el valor viaja en un fichero que curl lee en binario) y `sqlv "texto"` (literal SQL ASCII `convert_from(decode('…','hex'),'UTF8')`) para todo valor/consulta con acentos; los programas MSYS (`grep`, `sed`) conservan UTF-8 y no los necesitan.
 - `test-errors.sh` garantiza `artisan up` con `try/finally`.
 - `render_errors.php` renderiza las 12 vistas de error por CLI (se ejecuta desde `tests/e2e/`).
 
 ### PHPUnit (`tests/Unit`, `tests/Feature`)
 
-- Ejecución: `./vendor/bin/phpunit` (o `--testsuite Unit,Feature`) — **375 en verde / 1751 assertions** (4 skipped: requieren PostgreSQL o el symlink `public/storage`; 6 avisos preexistentes de `iconv` en LATIN9, intencionales). *Cifra verificada el 2026-11-06 tras añadir `PortalVisitsTest` (3 tests, contador de visitas del portal §4.14), el test de vista del selector de videos de biblioteca en `PostMediaTest` y `ExtranetMaintenanceTest` (8 tests, vista de mantenimiento `/extranet/*`); incluye `AdminContactPdfTest`, `NewsShowLayoutTest`, `MediaOrientationTest`, `TrustHostsTest` y el test de regresión del roundtrip de caché por `FileStore`.*
+- Ejecución: `./vendor/bin/phpunit` (o `--testsuite Unit,Feature`) — **389 en verde / 1820 assertions** (4 skipped: requieren PostgreSQL o el symlink `public/storage`; 6 avisos preexistentes de `iconv` en LATIN9, intencionales). *Cifra verificada el 2026-12-07 tras añadir `FaqCrudTest` (12 tests, Preguntas Frecuentes §4.15) y el payload de `Faq` al test de allowlist de `CacheTest`; incluye `PortalVisitsTest`, `ExtranetMaintenanceTest`, `AdminContactPdfTest`, `NewsShowLayoutTest`, `MediaOrientationTest`, `TrustHostsTest` y el test de regresión del roundtrip de caché por `FileStore`.*
 - **Cobertura (desde R3, re-validada 2026-10-26 en Laravel 13):** con Xdebug 3.5.3 instalado, `./vendor/bin/phpunit --coverage-text --coverage-html coverage-html` → **97.58% de líneas total** (app 98.05% · database 95.36%; objetivo ≥90% superado); authn/authz/validación/cifrado ≈100% salvo el fallback de iconv de `App\Support\Latin9`. El HTML se genera en `/coverage-html` (ignorado por git).
 - **BD aislada**: `phpunit.xml` define `DB_CONNECTION=sqlite` / `DB_DATABASE=:memory:` (B2 cerrado) — `RefreshDatabase` migra en memoria por test, **nunca toca la BD de desarrollo**. El `APP_KEY` de `phpunit.xml` es una clave **exclusiva de tests**; no usar en producción.
 - Cobertura de flujos críticos:
@@ -1192,6 +1212,7 @@ Garantías de las suites:
   - `ContactStoreTest` — POST `/contacto` válido/inválido, `read_at` no manipulable.
   - `EditorCannotPublishTest` — editor sin `news.approve` no puede publicar (queda en draft + `warning`); editor **con** el permiso sí publica.
   - `ExtranetMaintenanceTest` — `/extranet/*` con la intranet despublicada (§14.O): 503 con "Sitio en mantenimiento" en GET/HEAD/POST (POST **sin token CSRF** — `withoutMiddleware` en la ruta), `Retry-After: 3600`, headers de seguridad y vista standalone (sin layout/Vite); fuera de alcance: `/intranet_jubilados/*` y las 404 normales siguen 404; el portal sigue 200.
+  - `FaqCrudTest` — Preguntas Frecuentes (§4.15): CRUD desde `/admin/preguntas-frecuentes` con auditoría `faq.created/updated/deleted`, validación (falta `question`/`content`), checkbox `is_active` ausente = inactiva, HTML sanitizado **al guardar y al leer** (fila cruda por SQL), authz (editor 403 en las 4 acciones, admin gestiona), home oculta la card sin FAQs activas y no muestra las inactivas, `/preguntas-frecuentes` con empty state, y `FaqObserver` limpia `CacheKeys::HOME_FAQS` en `saved`/`deleted`.
   - `GacetaHashTest` — hash SHA-256 al subir/actualizar gacetas.
   - `HomeHeroTest` — ganchos del hero (`hero-box` en las 4 ramas) y que el extracto **no** se trunca en servidor: el corte a 4 líneas del hero es CSS y solo en ≤768 px (ver `app.scss`).
   - `HtmlSanitizationTest` — sanitización HTML (XSS); desde D15 las imágenes inline `data:` y cualquier `<img>` en el texto se **eliminan** (portada/galería es la única vía) y se emite el aviso `warning`.
@@ -1199,7 +1220,7 @@ Garantías de las suites:
   - `NewsOrderingTest` — D13: los listados públicos ordenan por `published_at` (la noticia de hace 60 días va después de la recién publicada, en `/noticias` y en el home) y el listado admin muestra la fecha original de publicación de las migradas.
   - `OrgMemberPhotoTest` — validación de rutas/extensiones en `org_members.photo`.
   - `PasswordChangeTest` — cambio forzado de contraseña en primer login.
-  - `PermissionTest` — 403/200 por rol, `hasPermission()` con reparto canónico 41/22/5, `PermissionSeeder`.
+  - `PermissionTest` — 403/200 por rol, `hasPermission()` con reparto canónico 44/24/6 (incl. `faqs.manage` admin sí / editor no), `PermissionSeeder`.
   - `PortalVisitsTest` — contador de visitas del portal (§4.14): GET público suma 1 y la misma sesión no suma al refrescar; no cuentan `/admin`, POST, 404, HEAD ni User-Agent de bot; el home renderiza el widget (sidebar `d-none d-lg-block` + footer móvil `d-lg-none`) con el total formateado y el resto de páginas públicas no lo incluye.
   - `PiiEncryptionTest` — cifrado de PII heredado via `php artisan pii:encrypt`.
   - `NoticiasPrecargadasSeederTest` — D16 (+purga de placeholders): lote de 5 noticias precargadas desde `public/Noticias Precargadas/` — fechas correctas por sello de nombre (con fallback a la línea `Fecha:` del txt, excluida del cuerpo), categorías asignadas, portada + galerías 3/0/2/3/2 en `uploads/2026/10/`, 15 filas `media`, texto íntegro (`@nicolasmaduro`, `#13oct`) en `<p>`, posiciones consecutivas, re-ejecución sin duplicar posts/archivos/filas y **purga de placeholders `noticia-destacada-*`** (incluidas filas soft-deleted, borrado físico).
@@ -1210,7 +1231,7 @@ Garantías de las suites:
   - `SearchXssTest` — query de `/buscar` escapada en la respuesta (INJ-03).
   - `SecurityHeadersTest` — presencia de CSP, HSTS, X-Frame-Options, etc.; CSP usa nonce y no incluye `'unsafe-inline'` en `script-src`.
   - `SeoTest` — meta tags dinámicos en home y detalle de noticia; título y canonical.
-  - `SitemapTest` — `/sitemap.xml` responde XML 200 con URLs de home y noticias publicadas.
+  - `SitemapTest` — `/sitemap.xml` responde XML 200 con URLs de home, noticias publicadas y `/preguntas-frecuentes`.
   - `SocialLinksTest` — D14: redes multi-cuenta (una URL por línea) — el seeder crea 7 claves/idempotente y no pisa editados, rellena vacíos desde su plantilla, el PUT acepta varias URLs por red (CRLF→LF) y el footer dibuja un icono por cada línea con tooltip `Red — URL`, cualquier línea inválida rechaza con «línea N» y deja la BD intacta, líneas en blanco no generan iconos.
   - `UploadExtensionTest` — la extensión guardada se adivina por contenido, no por nombre del cliente; `mimes` rechaza archivos de texto renombrados.
   - `UserRoleRestrictionTest` — solo superadmin asigna `superadmin`; último superadmin no se puede degradar.

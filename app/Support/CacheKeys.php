@@ -16,6 +16,8 @@ class CacheKeys
 
     public const HOME_VIDEOS = 'home.videos';
 
+    public const HOME_FAQS = 'home.faqs';
+
     public const NEWS_CATEGORIES_NAV = 'news.categories_nav';
 
     public const ENTES_INDEX = 'entes.index';
@@ -37,6 +39,7 @@ class CacheKeys
             self::HOME_CATEGORIES,
             self::HOME_MOST_READ,
             self::HOME_VIDEOS,
+            self::HOME_FAQS,
         ] as $key) {
             Cache::forget($key);
         }

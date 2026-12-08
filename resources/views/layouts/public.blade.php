@@ -52,6 +52,7 @@
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('about.index') ? 'active' : '' }}" href="{{ route('about.index') }}">Sobre Nosotros</a></li>
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('gacetas.*') ? 'active' : '' }}" href="{{ route('gacetas.index') }}">Gacetas Oficiales</a></li>
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('contact.index') ? 'active' : '' }}" href="{{ route('contact.index') }}">Contacto</a></li>
+                        <li class="nav-item"><a class="nav-link {{ request()->routeIs('faq.index') ? 'active' : '' }}" href="{{ route('faq.index') }}">Preguntas Frecuentes</a></li>
                         <li class="nav-item dropdown">
                             <a class="nav-link" href="#" id="serviciosDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Intranet GDC</a>
                             <ul class="dropdown-menu dropdown-menu-end">
@@ -106,6 +107,7 @@
                         <li><a href="{{ route('about.index') }}" class="text-decoration-none footer-link"><i class="fas fa-arrow-right text-primary me-1"></i><span class="footer-text">Sobre Nosotros</span></a></li>
                         <li><a href="{{ route('gacetas.index') }}" class="text-decoration-none footer-link"><i class="fas fa-arrow-right text-primary me-1"></i><span class="footer-text">Gacetas Oficiales</span></a></li>
                         <li><a href="{{ route('contact.index') }}" class="text-decoration-none footer-link"><i class="fas fa-arrow-right text-primary me-1"></i><span class="footer-text">Contacto</span></a></li>
+                        <li><a href="{{ route('faq.index') }}" class="text-decoration-none footer-link"><i class="fas fa-arrow-right text-primary me-1"></i><span class="footer-text">Preguntas Frecuentes</span></a></li>
                     </ul>
                 </div>
                 {{-- Bloque "Entes Afiliados" oculto temporalmente: módulo de entes en preparación

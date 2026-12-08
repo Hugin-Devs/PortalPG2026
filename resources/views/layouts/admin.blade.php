@@ -32,7 +32,7 @@
                         'categories.view', 'partners.view', 'about.edit',
                         'contact.edit', 'contact.view', 'contact.delete',
                         'org.view', 'org.create', 'org.edit', 'org.delete',
-                        'rrss.manage',
+                        'rrss.manage', 'faqs.manage',
                     ]);
                     $inConfig = $u->hasAnyPermission([
                         'settings.manage', 'users.view', 'users.create', 'users.edit', 'users.delete',
@@ -92,6 +92,9 @@
                 @endif
                 @if(auth()->user()->hasPermission('rrss.manage'))
                 <li class="nav-item"><a class="nav-link text-white {{ request()->routeIs('admin.rrss.*') ? 'active' : '' }}" href="{{ url('/admin/rrss') }}">Redes Sociales</a></li>
+                @endif
+                @if(auth()->user()->hasPermission('faqs.manage'))
+                <li class="nav-item"><a class="nav-link text-white {{ request()->routeIs('admin.faqs.*') ? 'active' : '' }}" href="{{ url('/admin/preguntas-frecuentes') }}">Preguntas Frecuentes</a></li>
                 @endif
                 @if($inConfig)
                 <li class="nav-item mt-3 mb-1"><span class="px-3 text-uppercase" style="font-size:.7rem; letter-spacing:.05em; color:#adb5bd;">Configuración Portal</span></li>

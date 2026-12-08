@@ -51,6 +51,7 @@ class PermissionSeeder extends Seeder
             ['name' => 'Editar estructura', 'slug' => 'org.edit', 'group' => 'Gestión Portal', 'module' => 'Estructura Org.'],
             ['name' => 'Eliminar estructura', 'slug' => 'org.delete', 'group' => 'Gestión Portal', 'module' => 'Estructura Org.'],
             ['name' => 'Gestionar redes sociales', 'slug' => 'rrss.manage', 'group' => 'Gestión Portal', 'module' => 'Redes Sociales'],
+            ['name' => 'Gestionar preguntas frecuentes', 'slug' => 'faqs.manage', 'group' => 'Gestión Portal', 'module' => 'Preguntas Frecuentes'],
             // --- Configuración Portal ---
             ['name' => 'Editar identidad y enlaces', 'slug' => 'settings.manage', 'group' => 'Configuración Portal', 'module' => 'Identidad / Enlaces'],
             ['name' => 'Ver usuarios', 'slug' => 'users.view', 'group' => 'Configuración Portal', 'module' => 'Usuarios'],
@@ -94,7 +95,7 @@ class PermissionSeeder extends Seeder
         $assign('superadmin', Permission::pluck('id'));
 
         // Permisos básicos a admin
-        $adminSlugs = ['news.view', 'news.create', 'news.edit', 'news.approve', 'news.import', 'categories.view', 'categories.create', 'categories.edit', 'categories.delete', 'partners.view', 'media.view', 'media.upload', 'gacetas.view', 'gacetas.create', 'gacetas.edit', 'gacetas.delete', 'about.edit', 'org.view', 'org.create', 'org.edit', 'contact.view', 'contact.edit', 'contact.delete'];
+        $adminSlugs = ['news.view', 'news.create', 'news.edit', 'news.approve', 'news.import', 'categories.view', 'categories.create', 'categories.edit', 'categories.delete', 'partners.view', 'media.view', 'media.upload', 'gacetas.view', 'gacetas.create', 'gacetas.edit', 'gacetas.delete', 'about.edit', 'faqs.manage', 'org.view', 'org.create', 'org.edit', 'contact.view', 'contact.edit', 'contact.delete'];
         $assign('admin', Permission::whereIn('slug', $adminSlugs)->pluck('id'));
 
         // Permisos mínimos a editor

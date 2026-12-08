@@ -33,5 +33,6 @@ class SitemapTest extends TestCase
         $response->assertSee('<urlset', false);
         $response->assertSee(route('home'), false);
         $response->assertSee(route('news.show', $post->slug), false);
+        $response->assertSee(route('faq.index'), false);
     }
 }

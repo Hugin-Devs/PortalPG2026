@@ -43,6 +43,7 @@ class SitemapController extends Controller
         $add(route('entes.index'), '0.7', 'weekly');
         $add(route('about.index'), '0.6', 'monthly');
         $add(route('contact.index'), '0.6', 'monthly');
+        $add(route('faq.index'), '0.6', 'monthly');
         $add(route('gacetas.index'), '0.8', 'weekly');
 
         Post::live()

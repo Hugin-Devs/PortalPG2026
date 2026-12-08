@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\Faq;
 use App\Models\Partner;
 use App\Models\Post;
 use App\Models\PostMedia;
@@ -99,6 +100,7 @@ class CacheTest extends TestCase
         $this->assertIsArray($allowed, 'Falta cache.serializable_classes en config/cache.php');
         $this->assertContains(EloquentCollection::class, $allowed);
         $this->assertContains(Post::class, $allowed);
+        $this->assertContains(Faq::class, $allowed);
 
         $user = User::factory()->create();
         $category = Category::factory()->create();
@@ -150,6 +152,18 @@ class CacheTest extends TestCase
         $this->assertInstanceOf(PostMedia::class, $back[0]->postMedia->first());
         $this->assertInstanceOf(Video::class, $back[0]->postMedia->first()->video);
         $this->assertSame('videos/allowlist.mp4', $back[0]->postMedia->first()->video->path);
+
+        // Payload idéntico al de HomeController/FaqPageController (Collection
+        // de Faq): si Faq falta en la allowlist, el acordeón del home y
+        // /preguntas-frecuentes revientan con __PHP_Incomplete_Class
+        // (bug 2026-12-07).
+        Faq::create(['question' => 'Pregunta allowlist', 'content' => 'Respuesta', 'is_active' => true]);
+        $file->put($key, Faq::where('is_active', true)->get(), 60);
+        $backFaq = $file->get($key);
+
+        $this->assertInstanceOf(EloquentCollection::class, $backFaq);
+        $this->assertInstanceOf(Faq::class, $backFaq->first());
+        $this->assertSame('Pregunta allowlist', $backFaq->first()->question);
 
         // Payload idéntico al de GacetaController::index (cachea ->paginate()).
         $paginator = new LengthAwarePaginator($back, $back->count(), 12, 1);

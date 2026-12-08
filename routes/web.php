@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AuditController;
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\FaqController;
 use App\Http\Controllers\Admin\MediaController;
 use App\Http\Controllers\Admin\NewsController;
 use App\Http\Controllers\Admin\NewsImportController;
@@ -17,6 +18,7 @@ use App\Http\Controllers\Admin\VideoController;
 use App\Http\Controllers\Public\AboutController;
 use App\Http\Controllers\Public\ContactController;
 use App\Http\Controllers\Public\EnteController;
+use App\Http\Controllers\Public\FaqPageController;
 use App\Http\Controllers\Public\GacetaController;
 use App\Http\Controllers\Public\HomeController;
 use App\Http\Controllers\Public\MaintenanceController;
@@ -38,6 +40,7 @@ Route::get('/sobre-nosotros', [AboutController::class, 'index'])->name('about.in
 Route::get('/contacto', [ContactController::class, 'index'])->name('contact.index');
 Route::post('/contacto', [ContactController::class, 'store'])->name('contact.store')->middleware('throttle:contact');
 Route::get('/gacetas', [GacetaController::class, 'index'])->name('gacetas.index');
+Route::get('/preguntas-frecuentes', [FaqPageController::class, 'index'])->name('faq.index');
 Route::get('/buscar', [SearchController::class, 'index'])->name('search')->middleware('throttle:search');
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
 Route::get('/pagina/{slug}', [PageController::class, 'show'])->name('page.show');
@@ -151,6 +154,14 @@ Route::prefix('admin')->group(function () {
         // Admin - Redes Sociales
         Route::get('/rrss', [RrssController::class, 'index'])->name('admin.rrss.index')->middleware('permission:rrss.manage');
         Route::put('/rrss', [RrssController::class, 'update'])->name('admin.rrss.update')->middleware('permission:rrss.manage');
+
+        // Admin - Preguntas Frecuentes
+        Route::get('/preguntas-frecuentes', [FaqController::class, 'index'])->name('admin.faqs.index')->middleware('permission:faqs.manage');
+        Route::get('/preguntas-frecuentes/crear', [FaqController::class, 'create'])->name('admin.faqs.create')->middleware('permission:faqs.manage');
+        Route::post('/preguntas-frecuentes', [FaqController::class, 'store'])->name('admin.faqs.store')->middleware('permission:faqs.manage');
+        Route::get('/preguntas-frecuentes/{faq}/editar', [FaqController::class, 'edit'])->name('admin.faqs.edit')->middleware('permission:faqs.manage');
+        Route::put('/preguntas-frecuentes/{faq}', [FaqController::class, 'update'])->name('admin.faqs.update')->middleware('permission:faqs.manage');
+        Route::delete('/preguntas-frecuentes/{faq}', [FaqController::class, 'destroy'])->name('admin.faqs.destroy')->middleware('permission:faqs.manage');
 
         // Admin - Configuración General (solo superadmin)
         Route::get('/configuracion', [SettingsController::class, 'index'])->name('admin.settings.index')->middleware('permission:settings.manage');

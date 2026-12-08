@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run-all.sh — ejecuta las 17 suites E2E (bash+psql) tras un migrate:fresh --seed.
+# run-all.sh — ejecuta las 18 suites E2E (bash+psql) tras un migrate:fresh --seed.
 # Uso:  bash tests/e2e/run-all.sh
 #       bash tests/e2e/run-all.sh categorias videos   (solo suites indicadas)
 # Exit: 0 si todas las suites pasan; 1 si alguna falla.
@@ -9,7 +9,7 @@ ROOT="$(cd "$E2E_LIB_DIR/../.." && pwd)"
 cd "$ROOT" || exit 1
 
 ALL_SUITES=(
-  categorias errors share users contact-messages social contact-info
+  categorias errors share users contact-messages social contact-info faqs
   dashboard entes partners videos gacetas media noticias settings webp wysiwyg
 )
 

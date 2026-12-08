@@ -65,6 +65,7 @@ class PermissionTest extends TestCase
         $this->assertTrue($superadmin->hasPermission('settings.manage'));
 
         $this->assertTrue($admin->hasPermission('gacetas.view'));
+        $this->assertTrue($admin->hasPermission('faqs.manage'));
         $this->assertTrue($admin->hasPermission('categories.view'));
         $this->assertTrue($admin->hasPermission('news.approve'));
         $this->assertFalse($admin->hasPermission('users.view'));
@@ -75,6 +76,7 @@ class PermissionTest extends TestCase
         $this->assertFalse($editor->hasPermission('news.approve'));
         $this->assertFalse($editor->hasPermission('users.view'));
         $this->assertFalse($editor->hasPermission('gacetas.view'));
+        $this->assertFalse($editor->hasPermission('faqs.manage'));
         $this->assertFalse($editor->hasPermission('categories.view'));
     }
 

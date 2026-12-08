@@ -12,7 +12,7 @@ echo "settings contact_* previos: $contactSnapshotCount claves preservadas"
 echo '--- 0b. Seeder idempotente (2a corrida) ---'
 ( cd "$E2E_ROOT" && php artisan db:seed --class=PermissionSeeder --no-interaction >/dev/null 2>&1 )
 cnt=$(sql 'SELECT COUNT(*) FROM permissions;')
-check '[ "$cnt" = 43 ]' "seeder x2: 43 permisos ($cnt)" "permisos != 43: $cnt"
+check '[ "$cnt" = 44 ]' "seeder x2: 44 permisos ($cnt)" "permisos != 44: $cnt"
 
 echo '--- 1. Login superadmin + GET /admin/contacto ---'
 login 'admin@gdc.gob.ve'

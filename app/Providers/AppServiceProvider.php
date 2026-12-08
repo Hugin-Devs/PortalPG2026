@@ -3,12 +3,14 @@
 namespace App\Providers;
 
 use App\Models\Category;
+use App\Models\Faq;
 use App\Models\Gaceta;
 use App\Models\Page;
 use App\Models\Partner;
 use App\Models\Post;
 use App\Models\Video;
 use App\Observers\CategoryObserver;
+use App\Observers\FaqObserver;
 use App\Observers\GacetaObserver;
 use App\Observers\PageObserver;
 use App\Observers\PartnerObserver;
@@ -52,6 +54,7 @@ class AppServiceProvider extends ServiceProvider
         Partner::observe(PartnerObserver::class);
         Gaceta::observe(GacetaObserver::class);
         Page::observe(PageObserver::class);
+        Faq::observe(FaqObserver::class);
     }
 
     /**

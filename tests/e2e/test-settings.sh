@@ -228,15 +228,15 @@ done
 
 echo '--- 12. Permisos en BD ---'
 c=$(sql 'SELECT COUNT(*) FROM permissions;')
-check '[ "$c" = 43 ]' "43 permisos ($c)" "permisos != 43 ($c)"
+check '[ "$c" = 44 ]' "44 permisos ($c)" "permisos != 44 ($c)"
 c=$(sql 'SELECT COUNT(*) FROM role_permission;')
-check '[ "$c" = 72 ]' "72 asignaciones 43+23+6 ($c)" "asignaciones != 72 ($c)"
+check '[ "$c" = 74 ]' "74 asignaciones 44+24+6 ($c)" "asignaciones != 74 ($c)"
 c=$(sql "SELECT COUNT(*) FROM permissions WHERE slug='settings.manage' AND \"group\" LIKE 'Configuraci%Portal';")
 check '[ "$c" = 1 ]' "settings.manage en grupo Configuracion Portal ($c)" "settings.manage mal ubicado ($c)"
 c=$(sql 'SELECT COUNT(DISTINCT "group") FROM permissions;')
 check '[ "$c" = 3 ]' "3 grupos de permisos = secciones sidebar ($c)" "grupos != 3 ($c)"
 c=$(sql 'SELECT COUNT(DISTINCT module) FROM permissions;')
-check '[ "$c" = 15 ]' "15 modulos = items sidebar ($c)" "modulos != 15 ($c)"
+check '[ "$c" = 16 ]' "16 modulos = items sidebar ($c)" "modulos != 16 ($c)"
 c=$(sql "SELECT COUNT(*) FROM permissions WHERE module IS NULL OR module='';")
 check '[ "$c" = 0 ]' "0 permisos sin modulo ($c)" "permisos sin modulo: $c"
 c=$(sql "SELECT COUNT(*) FROM permissions WHERE slug='settings.manage' AND name='Editar identidad y enlaces';")
@@ -244,7 +244,7 @@ check '[ "$c" = 1 ]' "permiso settings.manage renombrado ($c)" 'settings.manage 
 http "$E2E_BASE/admin/roles"
 check '[ "$HTTP_STATUS" = 200 ]' '/admin/roles 200' "roles $HTTP_STATUS"
 n=$(grep -o 'perm-module' "$HTTP_BODY" | wc -l | tr -d ' ')
-check '[ "$n" = 15 ]' "vista: 15 cabeceras de modulo ($n)" "vista: cabeceras modulo = $n"
+check '[ "$n" = 16 ]' "vista: 16 cabeceras de modulo ($n)" "vista: cabeceras modulo = $n"
 check 'grep -q "Editar identidad y enlaces" "$HTTP_BODY"' 'vista: permiso renombrado visible' 'vista sin permiso renombrado'
 roles=$(sql "SELECT rp.role FROM role_permission rp JOIN permissions p ON p.id = rp.permission_id WHERE p.slug='settings.manage';" | paste -sd, -)
 check '[ "$roles" = superadmin ]' "solo superadmin ($roles)" "roles inesperados: $roles"
