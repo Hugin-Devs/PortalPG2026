@@ -88,7 +88,7 @@ http "$E2E_BASE/admin"
 check '! grep -q ">Mensajes</a>" "$HTTP_BODY"' 'editor NO ve item Mensajes' 'editor SI ve item'
 
 echo '--- 8. Smoke ---'
-for p in / /contacto /sobre-nosotros; do
+for p in / /contacto /estructura-organizativa; do
   http "$E2E_BASE$p"
   check '[ "$HTTP_STATUS" = 200 ]' "$p 200" "$p $HTTP_STATUS"
 done

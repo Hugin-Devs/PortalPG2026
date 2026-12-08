@@ -36,7 +36,10 @@ Route::get('/categoria/{slug}', [PublicNewsController::class, 'category'])->name
 Route::get('/entes', [EnteController::class, 'index'])->name('entes.index');
 Route::get('/entes/{slug}', [EnteController::class, 'show'])->name('entes.show');
 Route::redirect('/servicios', '/entes');
-Route::get('/sobre-nosotros', [AboutController::class, 'index'])->name('about.index');
+// La página se sirve en /estructura-organizativa; /sobre-nosotros (URL
+// histórica, en el sitemap y en enlaces externos) redirige 301.
+Route::get('/estructura-organizativa', [AboutController::class, 'index'])->name('about.index');
+Route::redirect('/sobre-nosotros', '/estructura-organizativa', 301);
 Route::get('/contacto', [ContactController::class, 'index'])->name('contact.index');
 Route::post('/contacto', [ContactController::class, 'store'])->name('contact.store')->middleware('throttle:contact');
 Route::get('/gacetas', [GacetaController::class, 'index'])->name('gacetas.index');

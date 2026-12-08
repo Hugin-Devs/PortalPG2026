@@ -3,7 +3,7 @@
 E2E_SUITE=share
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
-# Fixture: /entes y /sobre-nosotros solo renderizan imgs lazy si hay >=1 partner.
+# Fixture: /entes y /estructura-organizativa solo renderizan imgs lazy si hay >=1 partner.
 # El entorno E2E (migrate:fresh --seed) no siembra partners; el entorno original
 # del .ps1 tenia datos reales. Se crea 1 partner minimo y se elimina al final.
 sql "DELETE FROM partners WHERE slug='e2e-share-fixture';" >/dev/null
@@ -44,7 +44,7 @@ http "$E2E_BASE/noticias"
 check 'grep -qE "card-img-top[^>]*loading=\"lazy\"" "$HTTP_BODY"' 'grid /noticias con lazy' '/noticias sin lazy'
 http "$E2E_BASE/entes"
 check 'grep -q "height=\"70\" loading=\"lazy\"" "$HTTP_BODY"' 'grid /entes con lazy' '/entes sin lazy'
-http "$E2E_BASE/sobre-nosotros"
+http "$E2E_BASE/estructura-organizativa"
 # El bloque "Entes Afiliados" del footer está oculto (módulo en preparación,
 # equipo externo — PENDIENTES E5): ya no hay logos de partners en el pie.
 check '! grep -q "footer-text\">Entes<" "$HTTP_BODY"' 'footer sin Entes (oculto)' 'footer muestra Entes'

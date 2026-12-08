@@ -16,7 +16,7 @@ class AboutController extends Controller
         $members = OrgMember::where('is_active', true)->orderBy('order')->get();
 
         $seo = [
-            'title' => 'Sobre Nosotros',
+            'title' => 'Estructura Organizativa',
             'description' => 'Conozca la historia, misión, visión y estructura organizativa del Gobierno de Distrito Capital.',
             'url' => route('about.index'),
         ];

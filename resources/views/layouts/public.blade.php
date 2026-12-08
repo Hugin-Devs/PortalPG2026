@@ -49,9 +49,17 @@
                         {{-- Oculto temporalmente: módulo de entes en preparación por equipo externo.
                              Reactivar descomentando. Las rutas /entes siguen vivas. --}}
                         {{-- <li class="nav-item"><a class="nav-link {{ request()->routeIs('entes.*') ? 'active' : '' }}" href="{{ route('entes.index') }}">Entes</a></li> --}}
-                        <li class="nav-item"><a class="nav-link {{ request()->routeIs('about.index') ? 'active' : '' }}" href="{{ route('about.index') }}">Sobre Nosotros</a></li>
+                        <li class="nav-item dropdown">
+                            {{-- "Sobre Nosotros" agrupa la página institucional (renombrada a
+                                 "Estructura Organizativa") y Contacto, que antes eran ítems
+                                 sueltos en el navbar. Mismo patrón que el dropdown "Intranet GDC". --}}
+                            <a class="nav-link {{ request()->routeIs('about.index', 'contact.index') ? 'active' : '' }}" href="#" id="nosotrosDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Sobre Nosotros</a>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item {{ request()->routeIs('about.index') ? 'active' : '' }}" href="{{ route('about.index') }}">Estructura Organizativa</a></li>
+                                <li><a class="dropdown-item {{ request()->routeIs('contact.index') ? 'active' : '' }}" href="{{ route('contact.index') }}">Contacto</a></li>
+                            </ul>
+                        </li>
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('gacetas.*') ? 'active' : '' }}" href="{{ route('gacetas.index') }}">Gacetas Oficiales</a></li>
-                        <li class="nav-item"><a class="nav-link {{ request()->routeIs('contact.index') ? 'active' : '' }}" href="{{ route('contact.index') }}">Contacto</a></li>
                         <li class="nav-item"><a class="nav-link {{ request()->routeIs('faq.index') ? 'active' : '' }}" href="{{ route('faq.index') }}">Preguntas Frecuentes</a></li>
                         <li class="nav-item dropdown">
                             <a class="nav-link" href="#" id="serviciosDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Intranet GDC</a>
@@ -104,7 +112,7 @@
                         <li><a href="{{ route('news.index') }}" class="text-decoration-none footer-link"><i class="fas fa-arrow-right text-primary me-1"></i><span class="footer-text">Noticias</span></a></li>
                         {{-- Oculto temporalmente: módulo de entes en preparación por equipo externo. Reactivar descomentando. --}}
                         {{-- <li><a href="{{ route('entes.index') }}" class="text-decoration-none footer-link"><i class="fas fa-arrow-right text-primary me-1"></i><span class="footer-text">Entes</span></a></li> --}}
-                        <li><a href="{{ route('about.index') }}" class="text-decoration-none footer-link"><i class="fas fa-arrow-right text-primary me-1"></i><span class="footer-text">Sobre Nosotros</span></a></li>
+                        <li><a href="{{ route('about.index') }}" class="text-decoration-none footer-link"><i class="fas fa-arrow-right text-primary me-1"></i><span class="footer-text">Estructura Organizativa</span></a></li>
                         <li><a href="{{ route('gacetas.index') }}" class="text-decoration-none footer-link"><i class="fas fa-arrow-right text-primary me-1"></i><span class="footer-text">Gacetas Oficiales</span></a></li>
                         <li><a href="{{ route('contact.index') }}" class="text-decoration-none footer-link"><i class="fas fa-arrow-right text-primary me-1"></i><span class="footer-text">Contacto</span></a></li>
                         <li><a href="{{ route('faq.index') }}" class="text-decoration-none footer-link"><i class="fas fa-arrow-right text-primary me-1"></i><span class="footer-text">Preguntas Frecuentes</span></a></li>

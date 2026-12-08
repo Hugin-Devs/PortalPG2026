@@ -272,7 +272,8 @@ Claves: `social_*` (7), `contact_*` (5) y las generales `site_name`, `site_logo`
 | GET | `/categoria/{slug}` | `Public\NewsController@category` | news.category |
 | GET | `/entes` | `Public\EnteController@index` | entes.index |
 | GET | `/entes/{slug}` | `Public\EnteController@show` | entes.show |
-| GET | `/sobre-nosotros` | `Public\AboutController@index` | about.index |
+| GET | `/estructura-organizativa` | `Public\AboutController@index` | about.index |
+| GET | `/sobre-nosotros` | **301** → `/estructura-organizativa` (URL histórica; `Route::redirect`) | — |
 | GET | `/contacto` | `Public\ContactController@index` | contact.index |
 | POST | `/contacto` | `Public\ContactController@store` | contact.store |
 | GET | `/buscar` | `Public\SearchController@index` | search |
@@ -324,7 +325,7 @@ Todas las rutas de gestión llevan además `middleware('permission:...')` (ver s
 | | `show($slug)` | ✅ Detalle + incrementa `views` + relacionados |
 | | `category($slug)` | ✅ Filtrado por categoría |
 | `EnteController` | `index()` / `show($slug)` | ✅ Listado y detalle de entes (sobre `partners`, activos y por `order`) |
-| `AboutController` | `index()` | ✅ Página institucional |
+| `AboutController` | `index()` | ✅ Página institucional `/estructura-organizativa` (antes `/sobre-nosotros`; esa URL redirige 301) — SEO `title` = "Estructura Organizativa" |
 | `ContactController` | `index, store` | ✅ Valida y **persiste** en `contacts` (bandeja en el admin) |
 | `PageController` | `show($slug)` | ✅ Páginas estáticas |
 | `MaintenanceController` | `extranet()` | ✅ **503** con `mantenimiento.blade.php` (standalone + `Retry-After: 3600`) para **todo** `/extranet/*` mientras la intranet está despublicada (`intranet.sh off`, §14.O); GET+HEAD+POST (un submit cacheado del login antiguo también ve la vista); CSRF excluido en la ruta (`withoutMiddleware`: vista estática sin efectos secundarios). Con el proxy `on` Nginx intercepta antes que Laravel y la vista deja de verse sola |
@@ -362,7 +363,7 @@ Todas las rutas de gestión llevan además `middleware('permission:...')` (ver s
 
 | Archivo | Descripción |
 |---|---|
-| `layouts/public.blade.php` | Layout público: header con logo y título desde `settings` + **navbar configurable** (ítems Funcionarios Activos/Jubilados/Intranets GDC ocultos si su enlace está vacío; **ítems fijos "Contacto" → `/contacto` y "Preguntas Frecuentes" → `/preguntas-frecuentes`** desde 2026-12-07, ambos también en el **footer** (columna "Enlaces", tras "Contacto")** + footer; enlaces y bloque "Entes Afiliados" **ocultos con comentario Blade** (módulo en preparación — PENDIENTES E5); en **home y <992 px** el footer incluye el contador de visitas del portal (`_visits-widget`, §4.14) — en ≥992 px vive en el sidebar del home |
+| `layouts/public.blade.php` | Layout público: header con logo y título desde `settings` + **navbar configurable** (ítems Funcionarios Activos/Jubilados/Intranets GDC ocultos si su enlace está vacío) + **ítems fijos**: "Preguntas Frecuentes" → `/preguntas-frecuentes` (suelto, desde 2026-12-07) y **dropdown "Sobre Nosotros"** (mismo patrón que "Intranet GDC", `#nosotrosDropdown`) con "Estructura Organizativa" → `/estructura-organizativa` y "Contacto" → `/contacto` — desde 2026-12-07; antes eran dos `<li>` sueltos y el trigger se marca `active` con `routeIs('about.index', 'contact.index')`, igual que sus `dropdown-item` — + footer (columna "Enlaces": Inicio, Noticias, Estructura Organizativa, Gacetas Oficiales, Contacto, Preguntas Frecuentes); enlaces y bloque "Entes Afiliados" **ocultos con comentario Blade** (módulo en preparación — PENDIENTES E5); en **home y <992 px** el footer incluye el contador de visitas del portal (`_visits-widget`, §4.14) — en ≥992 px vive en el sidebar del home |
 | `layouts/admin.blade.php` | Layout admin: sidebar con **3 secciones** — "Gestión Noticias" (collapse "Multimedia" con "Medios"/"Videos" + "Gacetas"), "Gestión Portal" (Categorías, Entes Afiliados, Sobre Nosotros, Contacto, Mensajes, Estructura Org., Redes Sociales, Preguntas Frecuentes) y "Configuración Portal" (Identidad / Enlaces, Usuarios, Roles y Permisos); cabecera de sección visible si el rol tiene **algún** permiso de sus ítems vía `User::hasAnyPermission()` (lista de slugs en `@php`), cada ítem solo con su permiso vía `hasPermission()`; collapse Multimedia abierto en `admin.media.*`/`admin.videos.*` (el `ul#mmMenu` lleva `flex-nowrap`: sin él, `.nav { flex-wrap: wrap }` + `flex-direction: column` hacía que "Medios"/"Videos" se envolvieran a una columna lateral durante la animación de `height` de Bootstrap Collapse); el `<aside>` lleva la clase **`.admin-sidebar`** (`app.scss`): **sticky** (`position: sticky; top:0; height:100vh; overflow-y:auto` + `align-self: flex-start`) — el menú permanece visible al hacer scroll en páginas largas (dashboard, listados) y el propio sidebar tiene scroll interno si el menú no cabe (superadmin con Multimedia desplegado) + topbar + main; título y logo desde `settings` |
 
 ### 7.2 Públicas (`resources/views/public/`)
@@ -376,7 +377,7 @@ Todas las rutas de gestión llevan además `middleware('permission:...')` (ver s
 | `_category-pills.blade.php` | Pills scrollables de categorías (móvil/tablet) | ✅ |
 | `_category-sidebar.blade.php` | Sidebar desktop: buscador + categorías con conteo de publicadas | ✅ |
 | `entes.blade.php` / `ente-show.blade.php` | Listado (logo, nombre, descripción, link externo o a detalle) + **buscador con filtro instantáneo** (vanilla JS inline, case- y acento-insensible, sin recarga; input vacío = mostrar todos; sin coincidencias → mensaje); detalle | ✅ |
-| `about.blade.php` | "Sobre Nosotros" (sin sección de contacto desde 2026-12-07 → `/contacto`) | ✅ |
+| `about.blade.php` | `/estructura-organizativa` — h1 "GOBIERNO DEL DISTRITO CAPITAL", tarjetas Breve Historia / Misión / Visión (settings `about_*`) y sección "ESTRUCTURA ORGANIZATIVA" con carrusel de `OrgMember` activos; `<title>` "Estructura Organizativa" (sin sección de contacto desde 2026-12-07 → `/contacto`) | ✅ |
 | `contact.blade.php` | Formulario de contacto + datos de contacto | ✅ |
 | `search.blade.php` | Resultados de búsqueda | ✅ |
 | `page.blade.php` | Páginas estáticas — contenido vía `rendered_content` (HTML o texto plano con nl2br) | ✅ |
@@ -384,7 +385,7 @@ Todas las rutas de gestión llevan además `middleware('permission:...')` (ver s
 | `faqs.blade.php` | `/preguntas-frecuentes`: listado con el partial `_faq-accordion` o empty state "Próximamente…" (enlaza a `/contacto`) si no hay FAQs activas | ✅ |
 | `_faq-accordion.blade.php` | Partial del acordeón Bootstrap 5 (`#faqAccordion`, un collapse por FAQ con `rendered_content` sanitizado) — compartido por el home y `/preguntas-frecuentes` | ✅ |
 | `_social-links.blade.php` | Parcial de íconos de redes (1 query `whereIn`; solo renderiza URLs `http(s)://`; vacío = oculto) — solo en el footer | ✅ |
-| `_contact-info.blade.php` | Parcial con datos de contacto desde `settings` (dirección, teléfono, email, horario, mapa) + defaults — **solo en /contacto** (se retiró de home y /sobre-nosotros el 2026-12-07) | ✅ |
+| `_contact-info.blade.php` | Parcial con datos de contacto desde `settings` (dirección, teléfono, email, horario, mapa) + defaults — **solo en /contacto** (se retiró de home y de la página institucional el 2026-12-07) | ✅ |
 | `mantenimiento.blade.php` | **"Sitio en mantenimiento"** para `/extranet/*` (intranet despublicada, §14.O): 503 vía `errors._standalone` (sin layout/BD/Vite), botones Volver/Reintentar/Ir al inicio + header `Retry-After: 3600` | ✅ |
 
 > **Componente de imágenes**: las vistas públicas + logos (header/footer público, sidebar admin y login) usan el componente Blade `<x-img path="storage/..." ...attrs>` (`resources/views/components/img.blade.php`) en lugar de `<img>`: si existe el sidecar `.webp` (mismo nombre con extensión `.webp`, ver `App\Services\Webp`) emite `<picture>` con `<source type="image/webp">` y el `<img src>` apuntando al **original como fallback**; si no existe, `<img>` idéntico al anterior (bitácora transparente para el navegador). Los atributos (`alt`, `class`, `loading`, etc.) se pasan tal cual y conservan su orden. La regla CSS `picture { display: contents; }` (en `app.scss`) evita que el `<picture>` altere layout, gap de línea base o posicionamiento.
@@ -1166,13 +1167,13 @@ las credenciales de BD y la base URL se configuran por variables de entorno (`E2
 
 | Suite | Cubre |
 |---|---|
-| `test-categorias.sh` | Filtro por categoría en /noticias y /categoria/{slug}; orden y links del footer |
+| `test-categorias.sh` | Filtro por categoría en /noticias y /categoria/{slug}; orden y links del footer (con "Estructura Organizativa") + **redirección 301** de `/sobre-nosotros` a `/estructura-organizativa` |
 | `test-gacetas.sh` | CRUD de Gacetas Oficiales + vista pública + permisos |
 | `test-social.sh` | Módulo Redes Sociales (permisos, `rrss.manage` en grupo "Gestión Portal") + formulario multi-línea (7 textareas, validación URL por línea, «línea N»), iconos **solo-footer** con **1 icono por URL** (multi-cuenta: 2 FB = 2 iconos + tooltip `Red — URL`), seeder no pisa editados, snapshot/restauración multi-línea segura vía tabla auxiliar (12 secciones) |
 | `test-settings.sh` | Identidad / Enlaces (`/admin/configuracion`): nombre del sitio (títulos), logo (upload/quitar), enlaces navbar (URL absoluta, ruta válida, `..`, ruta inexistente), ocultar ítem vacío, `site_name` obligatorio, permisos (44/74, `settings.manage` solo superadmin, 3 grupos + 16 módulos incl. Auditoría, doble cabecera en `/admin/roles`), snapshot/restauración |
 | `test-users.sh` | `is_active`/`last_login_at`: bloqueo de login a inactivos, registro de último acceso, guard de auto-desactivación |
 | `test-wysiwyg.sh` | Editor TinyMCE (assets offline), HTML crudo en detalle, compat texto plano, **D15: sin plugin image ni handler de subida + imagen inline eliminada del texto con aviso visible**, endpoint JSON de la biblioteca Medios, "Copiar URL" en medios, permisos del editor |
-| `test-contact-info.sh` | Info de contacto en settings + defaults + permisos; formulario solo en `/contacto` (fuera de home y `/sobre-nosotros`) + enlace "Contacto" en el navbar |
+| `test-contact-info.sh` | Info de contacto en settings + defaults + permisos; formulario solo en `/contacto` (fuera de home y `/estructura-organizativa`) + enlace "Contacto" dentro del **dropdown "Sobre Nosotros"** del navbar |
 | `test-faqs.sh` | Preguntas Frecuentes (§4.15): permiso `faqs.manage` (grupo "Gestión Portal", reparto admin+superadmin, conteos 44/74), CRUD desde el panel con auditoría `faq.created/updated/deleted`, respuesta con `<script>` sanitizada, card `#preguntas-frecuentes` en el home (oculta sin FAQs activas o con la desactivada), página `/preguntas-frecuentes` con empty state, enlace en el **footer** (columna "Enlaces"), authz (admin 200 + sidebar, editor 403), smoke |
 | `test-contact-messages.sh` | Bandeja de mensajes (`contacts`) |
 | `test-entes.sh` | CRUD de Entes afiliados + slugs + nav activo + buscador con filtro client-side |

@@ -28,12 +28,23 @@ class PublicControllersCoverageTest extends TestCase
         OrgMember::create(['name' => 'Directora', 'position' => 'Directora General', 'is_active' => true, 'order' => 1]);
         OrgMember::create(['name' => 'Oculto', 'position' => 'Exmiembro', 'is_active' => false, 'order' => 2]);
 
-        $this->get('/sobre-nosotros')
+        $this->get('/estructura-organizativa')
             ->assertOk()
             ->assertSee('Historia pública')
             ->assertSee('Directora General')
             ->assertDontSee('Exmiembro')
-            ->assertSee('Sobre Nosotros', false);
+            ->assertSee('Estructura Organizativa', false);
+    }
+
+    /**
+     * La URL histórica /sobre-nosotros (en el sitemap previo y en enlaces
+     * externos) redirige de forma permanente a /estructura-organizativa.
+     */
+    public function test_legacy_about_url_redirects_permanently_to_the_new_one(): void
+    {
+        $this->get('/sobre-nosotros')
+            ->assertStatus(301)
+            ->assertRedirect('/estructura-organizativa');
     }
 
     public function test_public_gacetas_index_renders_ordered_and_seo(): void

@@ -58,14 +58,16 @@ for p in /contacto; do
     "$p no actualizo (200=$HTTP_STATUS, nuevos=$okNew, viejos ausentes=$okOld)"
 done
 
-echo '--- 3b. El formulario de contacto vive solo en /contacto; navbar lo enlaza ---'
+echo '--- 3b. El formulario de contacto vive solo en /contacto; el dropdown "Sobre Nosotros" lo enlaza ---'
 http "$E2E_BASE/"
 check '[ "$HTTP_STATUS" = 200 ]' 'home 200' "status $HTTP_STATUS"
 check '! grep -q "name=\"subject\"" "$HTTP_BODY"' 'home sin formulario de contacto' 'home aun tiene formulario de contacto'
-check 'grep -q ">Contacto</a>" "$HTTP_BODY"' 'home enlaza Contacto en navbar' 'home sin enlace Contacto en navbar'
-http "$E2E_BASE/sobre-nosotros"
-check '[ "$HTTP_STATUS" = 200 ]' 'sobre-nosotros 200' "status $HTTP_STATUS"
-check '! grep -q "name=\"subject\"" "$HTTP_BODY"' 'sobre-nosotros sin formulario de contacto' 'sobre-nosotros aun tiene formulario de contacto'
+# El enlace vive en el dropdown-item (antes era un <li> suelto del navbar)
+check 'grep -qE "href=\"[^\"]*contacto\">Contacto</a>" "$HTTP_BODY"' 'home enlaza Contacto en el dropdown' 'home sin enlace Contacto en el navbar'
+check 'grep -q "Estructura Organizativa" "$HTTP_BODY"' 'dropdown con Estructura Organizativa' 'dropdown sin Estructura Organizativa'
+http "$E2E_BASE/estructura-organizativa"
+check '[ "$HTTP_STATUS" = 200 ]' 'estructura-organizativa 200' "status $HTTP_STATUS"
+check '! grep -q "name=\"subject\"" "$HTTP_BODY"' 'estructura-organizativa sin formulario de contacto' 'estructura-organizativa aun tiene formulario de contacto'
 
 echo '--- 4. Validaciones: email y url invalidos ---'
 http "$E2E_BASE/admin/contacto"
@@ -110,7 +112,7 @@ http "$E2E_BASE/admin"
 check '! grep -q ">Contacto</a>" "$HTTP_BODY"' 'editor NO ve item sidebar' 'editor SI ve item'
 
 echo '--- 7. Smoke publico ---'
-for p in / /contacto /sobre-nosotros /noticias; do
+for p in / /contacto /estructura-organizativa /noticias; do
   http "$E2E_BASE$p"
   check '[ "$HTTP_STATUS" = 200 ]' "$p 200" "$p $HTTP_STATUS"
 done

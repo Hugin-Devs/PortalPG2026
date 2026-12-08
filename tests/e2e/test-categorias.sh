@@ -43,7 +43,7 @@ http "$E2E_BASE/noticias"
 idx_of() { grep -boF "$1" "$HTTP_BODY" | head -1 | cut -d: -f1; }
 iInicio=$(idx_of 'footer-text">Inicio')
 iNoticias=$(idx_of 'footer-text">Noticias')
-iSobre=$(idx_of 'footer-text">Sobre Nosotros')
+iSobre=$(idx_of 'footer-text">Estructura Organizativa')
 iGacetas=$(idx_of 'footer-text">Gacetas Oficiales')
 iContacto=$(idx_of 'footer-text">Contacto')
 [ -z "$iInicio" ] && iInicio=-1; [ -z "$iNoticias" ] && iNoticias=-1
@@ -57,12 +57,20 @@ if [ "$iNoticias" -le "$iInicio" ]; then order_ok=0; fi
 if [ "$iSobre" -le "$iNoticias" ]; then order_ok=0; fi
 if [ "$iGacetas" -le "$iSobre" ]; then order_ok=0; fi
 if [ "$iContacto" -le "$iGacetas" ]; then order_ok=0; fi
-check '[ "$order_ok" = 1 ]' 'orden footer: Inicio | Noticias | Sobre Nosotros | Gacetas Oficiales | Contacto' \
+check '[ "$order_ok" = 1 ]' 'orden footer: Inicio | Noticias | Estructura Organizativa | Gacetas Oficiales | Contacto' \
   "orden incorrecto: Inicio=$iInicio Noticias=$iNoticias Sobre=$iSobre Gacetas=$iGacetas Contacto=$iContacto"
 check 'grep -q "gacetas" "$HTTP_BODY"' 'footer linkea a /gacetas' 'falta link a gacetas'
 
+echo '--- 4b. /sobre-nosotros redirige 301 a /estructura-organizativa ---'
+# Sin -L: queremos el código de la primera respuesta (301, no el 200 final).
+legacy_body="$E2E_TMP/e2e-legacy-${E2E_SUITE}.html"
+code=$(curl -s -o "$legacy_body" -w '%{http_code}' --max-time 60 "$E2E_BASE/sobre-nosotros")
+check '[ "$code" = 301 ]' 'legacy -> 301' "legacy devolvio $code"
+http "$E2E_BASE/sobre-nosotros"
+check '[[ "$HTTP_FINAL" == */estructura-organizativa ]]' 'sigue a /estructura-organizativa' "final=$HTTP_FINAL"
+
 echo '--- 5. Smoke ---'
-for u in / /noticias /gacetas /entes /contacto /sobre-nosotros; do
+for u in / /noticias /gacetas /entes /contacto /estructura-organizativa; do
   http "$E2E_BASE$u"
   check '[ "$HTTP_STATUS" = 200 ]' "$u 200" "$u $HTTP_STATUS"
 done
